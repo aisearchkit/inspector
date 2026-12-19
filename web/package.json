@@ -1,0 +1,68 @@
+{
+  "name": "inspect-web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "typecheck": "tsc --noEmit",
+    "test:gc-parser": "node scripts/test-gc-parser.cjs",
+    "test:slow-log-parser": "node scripts/test-slow-log-parser.cjs",
+    "test:virtual-table": "vitest run --config vitest.config.ts src/shared/components/VirtualIndexTable.test.tsx",
+    "check:bundle": "node scripts/check-bundle-budget.cjs",
+    "test:stores": "vitest run --config vitest.config.ts src/shared/store/stores.test.tsx",
+    "check:no-legacy-ui": "node scripts/check-no-legacy-ui.cjs",
+    "test:migration": "vitest run --config vitest.config.ts src/features/devtools/components/DevToolsPanel.test.ts src/features/indices/lib/treemap.test.ts",
+    "test:explorer": "vitest run --config vitest.config.ts src/features/explorer/components/ExplorerPanel.test.tsx",
+    "test:shards": "vitest run --config vitest.config.ts src/features/explorer/components/VirtualShardTable.test.tsx",
+    "check:i18n": "node scripts/check-i18n.cjs",
+    "test:i18n": "vitest run --config vitest.config.ts src/shared/i18n/i18n.test.ts",
+    "check:diagnostics-i18n": "node scripts/check-diagnostic-catalogs.cjs",
+    "check:ui-quality": "node scripts/check-ui-quality.cjs",
+    "test:e2e": "playwright test --config playwright.config.ts",
+    "prepare:monaco": "node scripts/prepare-monaco.cjs",
+    "predev": "corepack pnpm prepare:monaco",
+    "prebuild": "corepack pnpm prepare:monaco"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.9.0",
+    "@monaco-editor/react": "^4.7.0",
+    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-table": "^8.21.3",
+    "@tanstack/react-virtual": "^3.14.34",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "i18next": "^25.10.10",
+    "lucide-react": "^1.90.0",
+    "monaco-editor": "^0.58.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-i18next": "^16.6.6",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.19.1",
+    "@types/react": "^18.3.27",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^5.2.0",
+    "jsdom": "^31.2.0",
+    "less": "^4.9.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@10.32.1",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

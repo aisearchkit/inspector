@@ -1,0 +1,42 @@
+name: Feature request
+description: Propose an improvement to Inspect.
+title: "feat: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: What user or operational problem does this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Affected area
+      multiple: true
+      options:
+        - Elasticsearch
+        - OpenSearch
+        - Easysearch
+        - Cluster Explorer
+        - Index Explorer
+        - Shard Analyzer
+        - Inspection and Diagnostics
+        - Performance Analyzer
+        - Offline Analysis
+        - DevTools
+        - UI / Accessibility
+        - Documentation / Developer experience
+    validations:
+      required: true

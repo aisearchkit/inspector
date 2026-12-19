@@ -1,0 +1,16 @@
+# Labels applied to pull requests based on changed paths.
+backend:
+  - changed-files:
+      - any-glob-to-any-file: ['internal/**', 'main.go', 'static.go', 'go.mod', 'go.sum']
+frontend:
+  - changed-files:
+      - any-glob-to-any-file: ['web/**']
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: ['*.md', 'docs/**', 'CONTRIBUTING.md', 'SECURITY.md', 'SUPPORT.md']
+ci:
+  - changed-files:
+      - any-glob-to-any-file: ['.github/**', 'Makefile']
+release:
+  - changed-files:
+      - any-glob-to-any-file: ['CHANGELOG.md', 'scripts/release-smoke.sh']

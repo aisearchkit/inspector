@@ -1,0 +1,6 @@
+{
+  "name": "opensearch-fixture",
+  "cluster_name": "opensearch-fixture",
+  "version": { "number": "2.17.0", "distribution": "opensearch" },
+  "tagline": "OpenSearch fixture"
+}

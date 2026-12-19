@@ -1,0 +1,26 @@
+.*/node_modules/
+node_modules/
+web/node_modules/
+web/.public/
+web/public/monaco/
+.public/
+dist/
+esinspector
+inspect
+inspector
+*.db
+*.db-shm
+*.db-wal
+.env
+.DS_Store
+coverage/
+web/src/.umi/
+web/src/.umi-*
+web/src/.umi-production/
+
+# TypeScript incremental build cache
+*.tsbuildinfo
+
+# Playwright browser acceptance artifacts
+web/playwright-report/
+web/test-results/

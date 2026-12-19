@@ -1,0 +1,271 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build (for example v1.2.3)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate source
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          persist-credentials: false
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.5'
+          cache: true
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10.32.1
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+        working-directory: web
+      - name: Lint GitHub Actions workflows
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color=false
+      - name: Verify Apache-2.0 license files
+        run: |
+          grep -Fq "Apache License" LICENSE
+          grep -Fq "Version 2.0, January 2004" LICENSE
+          grep -Fq "Copyright 2026 Inspect contributors" NOTICE
+      - name: Verify Go formatting
+        run: |
+          unformatted=$(git ls-files -z '*.go' | xargs -0 gofmt -l)
+          test -z "$unformatted"
+      - name: Type check
+        run: pnpm run typecheck
+        working-directory: web
+      - name: Check internationalization catalogs and source keys
+        run: pnpm run check:i18n
+        working-directory: web
+      - name: Check diagnostic message catalogs
+        run: pnpm run check:diagnostics-i18n
+        working-directory: web
+      - name: Verify release version metadata
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          VERSION="${RELEASE_TAG#v}"
+          test "$RELEASE_TAG" = "v$VERSION"
+          test "$(node -p 'require("./package.json").version')" = "$VERSION"
+        working-directory: web
+      - name: Enforce UI quality gate
+        run: pnpm run check:ui-quality
+        working-directory: web
+      - name: Verify legacy UI dependencies are removed
+        run: pnpm run check:no-legacy-ui
+        working-directory: web
+      - name: Test GC log parser
+        run: pnpm run test:gc-parser
+        working-directory: web
+      - name: Test slow-log parser
+        run: pnpm run test:slow-log-parser
+        working-directory: web
+      - name: Run complete frontend test suite
+        run: pnpm exec vitest run --config vitest.config.ts --maxWorkers=1
+        working-directory: web
+      - name: Build frontend
+        run: pnpm run build
+        working-directory: web
+      - name: Check initial JavaScript bundle budget
+        run: pnpm run check:bundle
+        working-directory: web
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+        working-directory: web
+      - name: Run browser release acceptance suite
+        run: pnpm run test:e2e
+        working-directory: web
+      - name: Upload browser failure artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-release-acceptance
+          path: |
+            web/playwright-report/
+            web/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Test backend
+        run: go test -race ./...
+      - name: Vet backend
+        run: go vet ./...
+      - name: Build versioned single binary
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          VERSION="${RELEASE_TAG#v}"
+          go build -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG} -X github.com/aisearchkit/inspector/internal/httpapi.Version=${VERSION}" -o inspect .
+      - name: Smoke test single binary
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: ./scripts/release-smoke.sh ./inspect "${RELEASE_TAG#v}"
+
+  build:
+    name: Build ${{ matrix.goos }}-${{ matrix.goarch }}
+    needs: validate
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+          - goos: linux
+            goarch: arm64
+          - goos: darwin
+            goarch: amd64
+          - goos: darwin
+            goarch: arm64
+          - goos: windows
+            goarch: amd64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          persist-credentials: false
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.5'
+          cache: true
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10.32.1
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Build embedded frontend
+        run: |
+          cd web
+          pnpm install --frozen-lockfile
+          pnpm run build
+      - name: Build release archive
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          REF_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${REF_NAME#v}"
+          if [[ -z "$VERSION" || "$VERSION" == "$REF_NAME" ]]; then
+            echo "Release tag must start with v: $REF_NAME" >&2
+            exit 1
+          fi
+          NAME="inspect_${VERSION}_${GOOS}_${GOARCH}"
+          mkdir -p "dist/${NAME}"
+          EXT=""
+          if [[ "$GOOS" == "windows" ]]; then EXT=".exe"; fi
+          CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build \
+            -trimpath \
+            -ldflags "-s -w -X main.version=${REF_NAME} -X github.com/aisearchkit/inspector/internal/httpapi.Version=${VERSION}" \
+            -o "dist/${NAME}/inspect${EXT}" .
+          cp README.md "dist/${NAME}/README.md"
+          cp LICENSE NOTICE "dist/${NAME}/"
+          if [[ -f "docs/release-readiness-${VERSION}.md" ]]; then
+            cp "docs/release-readiness-${VERSION}.md" "dist/${NAME}/RELEASE-READINESS.md"
+          fi
+          cp CHANGELOG.md "dist/${NAME}/CHANGELOG.md"
+          if [[ "$GOOS" == "windows" ]]; then
+            (cd dist && zip -qr "${NAME}.zip" "${NAME}")
+            unzip -t "dist/${NAME}.zip"
+          else
+            tar -C dist -czf "dist/${NAME}.tar.gz" "${NAME}"
+            tar -tzf "dist/${NAME}.tar.gz" | grep -Fx "${NAME}/inspect"
+          fi
+          BINARY="dist/${NAME}/inspect${EXT}"
+          DESCRIPTION=$(file "$BINARY")
+          case "$GOOS/$GOARCH" in
+            linux/amd64)  [[ "$DESCRIPTION" == *"ELF 64-bit"* && "$DESCRIPTION" == *"x86-64"* ]] ;;
+            linux/arm64)  [[ "$DESCRIPTION" == *"ELF 64-bit"* && "$DESCRIPTION" == *"ARM aarch64"* ]] ;;
+            darwin/amd64) [[ "$DESCRIPTION" == *"Mach-O 64-bit"* && "$DESCRIPTION" == *"x86_64"* ]] ;;
+            darwin/arm64) [[ "$DESCRIPTION" == *"Mach-O 64-bit"* && "$DESCRIPTION" == *"arm64"* ]] ;;
+            windows/amd64) [[ "$DESCRIPTION" == *"PE32+ executable"* && "$DESCRIPTION" == *"x86-64"* ]] ;;
+          esac
+      - name: Upload release archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/*.${{ matrix.goos == 'windows' && 'zip' || 'tar.gz' }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      artifact-metadata: write
+      attestations: write
+      contents: write
+      id-token: write
+    steps:
+      - name: Checkout release source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          persist-credentials: false
+      - name: Download release archives
+        uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Generate SPDX SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: dist/inspect_${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}_sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Attest release build provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/*.tar.gz,dist/*.zip
+      - name: Attest release SBOM
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/*.tar.gz,dist/*.zip
+          sbom-path: dist/inspect_${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}_sbom.spdx.json
+      - name: Generate checksums
+        working-directory: dist
+        run: sha256sum -- * > SHA256SUMS
+      - name: Publish release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          prerelease: ${{ contains(github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name, '-') }}
+          files: dist/*

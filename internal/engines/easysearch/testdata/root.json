@@ -1,0 +1,6 @@
+{
+  "name": "easysearch-fixture",
+  "cluster_name": "easysearch-fixture",
+  "version": { "number": "1.0.0", "distribution": "easysearch" },
+  "tagline": "Easysearch fixture"
+}

@@ -1,0 +1,75 @@
+name: Bug report
+description: Report a reproducible defect in Inspect.
+title: "bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues first. Do not include credentials, API keys, customer data, or unredacted cluster identifiers.
+  - type: input
+    id: version
+    attributes:
+      label: Inspect version
+      description: Release version or commit SHA.
+      placeholder: v1.2.0
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Search engine
+      options:
+        - Elasticsearch
+        - OpenSearch
+        - Easysearch
+        - Not applicable
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: engine_version
+    attributes:
+      label: Engine version
+      placeholder: e.g. 8.x / 2.x
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, architecture, deployment mode, browser if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. ...\n2. ...\n3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized logs or screenshots
+      description: Remove passwords, tokens, hostnames, IPs, index names and customer data as appropriate.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and the documentation.
+          required: true
+        - label: I removed secrets and sensitive information.
+          required: true

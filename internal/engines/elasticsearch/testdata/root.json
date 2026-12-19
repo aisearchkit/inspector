@@ -1,0 +1,6 @@
+{
+  "name": "elasticsearch-fixture",
+  "cluster_name": "elasticsearch-fixture",
+  "version": { "number": "8.15.0", "distribution": "elasticsearch" },
+  "tagline": "Elasticsearch fixture"
+}

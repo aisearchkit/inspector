@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.5'
+          cache: true
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10.32.1
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+        working-directory: web
+      - name: Lint GitHub Actions workflows
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color=false
+      - name: Verify Apache-2.0 license files
+        run: |
+          grep -Fq "Apache License" LICENSE
+          grep -Fq "Version 2.0, January 2004" LICENSE
+          grep -Fq "Copyright 2026 Inspect contributors" NOTICE
+      - name: Verify Go formatting
+        run: |
+          unformatted=$(git ls-files -z '*.go' | xargs -0 gofmt -l)
+          test -z "$unformatted"
+      - name: Type check
+        run: pnpm run typecheck
+        working-directory: web
+      - name: Check internationalization catalogs and source keys
+        run: pnpm run check:i18n
+        working-directory: web
+      - name: Check diagnostic message catalogs
+        run: pnpm run check:diagnostics-i18n
+        working-directory: web
+      - name: Enforce UI quality gate
+        run: pnpm run check:ui-quality
+        working-directory: web
+      - name: Verify legacy UI dependencies are removed
+        run: pnpm run check:no-legacy-ui
+        working-directory: web
+      - name: Test GC log parser
+        run: pnpm run test:gc-parser
+        working-directory: web
+      - name: Test slow-log parser
+        run: pnpm run test:slow-log-parser
+        working-directory: web
+      - name: Run complete frontend test suite
+        run: pnpm exec vitest run --config vitest.config.ts --maxWorkers=1
+        working-directory: web
+      - name: Build frontend
+        run: pnpm run build
+        working-directory: web
+      - name: Check initial JavaScript bundle budget
+        run: pnpm run check:bundle
+        working-directory: web
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+        working-directory: web
+      - name: Run browser release acceptance suite
+        run: pnpm run test:e2e
+        working-directory: web
+      - name: Upload browser failure artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-release-acceptance
+          path: |
+            web/playwright-report/
+            web/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Test backend
+        run: go test -race ./...
+      - name: Vet backend
+        run: go vet ./...
+      - name: Build versioned single binary
+        run: |
+          VERSION=$(node -p 'require("./web/package.json").version')
+          go build -trimpath -ldflags "-s -w -X main.version=v${VERSION} -X github.com/aisearchkit/inspector/internal/httpapi.Version=${VERSION}" -o inspect .
+      - name: Smoke test single binary
+        run: ./scripts/release-smoke.sh ./inspect "$(node -p 'require("./web/package.json").version')"

@@ -1,0 +1,5 @@
+# Dependency Review blocks high and critical known vulnerabilities.
+# License allow/deny lists are intentionally not restrictive: dependencies
+# are reviewed individually rather than assuming every transitive license
+# is compatible based only on a package's SPDX label.
+fail-on-severity: high

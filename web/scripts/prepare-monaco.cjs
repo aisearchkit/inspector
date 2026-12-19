@@ -1,0 +1,12 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const source = path.resolve(__dirname, '../node_modules/monaco-editor/min/vs');
+const target = path.resolve(__dirname, '../public/monaco/vs');
+if (!fs.existsSync(source)) throw new Error(`Monaco distribution not found: ${source}`);
+fs.rmSync(target, { recursive: true, force: true });
+fs.mkdirSync(path.dirname(target), { recursive: true });
+fs.cpSync(source, target, { recursive: true });
+const packageRoot = path.resolve(__dirname, '../node_modules/monaco-editor');
+fs.mkdirSync(path.resolve(target, '..'), { recursive: true });
+for (const notice of ['LICENSE', 'ThirdPartyNotices.txt']) fs.copyFileSync(path.join(packageRoot, notice), path.resolve(target, '..', notice));
+console.log('Prepared self-hosted Monaco editor assets at public/monaco/vs');

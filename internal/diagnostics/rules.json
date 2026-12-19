@@ -1,0 +1,332 @@
+{
+  "schema_version": 1,
+  "rules": [
+    {
+      "code": "CLUSTER_HEALTH_RED",
+      "category": "availability",
+      "title": "Cluster RED health",
+      "description": "Detect unavailable primary shards and RED cluster health.",
+      "thresholds": [],
+      "schema_version": 1,
+      "params": []
+    },
+    {
+      "code": "CLUSTER_HEALTH_YELLOW",
+      "category": "availability",
+      "title": "Cluster YELLOW health",
+      "description": "Detect replica allocation problems and YELLOW cluster health.",
+      "thresholds": [],
+      "schema_version": 1,
+      "params": []
+    },
+    {
+      "code": "SHARDS_UNASSIGNED",
+      "category": "availability",
+      "title": "Unassigned shards",
+      "description": "Detect unassigned primary and replica shards.",
+      "thresholds": [],
+      "schema_version": 1,
+      "params": [
+        {
+          "name": "count",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "primaries",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "replicas",
+          "type": "integer",
+          "required": true
+        }
+      ]
+    },
+    {
+      "code": "INSPECTION_HISTORY_CONTEXT",
+      "category": "diagnostics",
+      "title": "Inspection history context",
+      "description": "Include previous inspection context in diagnostic findings.",
+      "thresholds": [],
+      "schema_version": 1,
+      "params": []
+    },
+    {
+      "code": "INDEX_DELETED_DOCS_HIGH",
+      "category": "index",
+      "title": "Deleted documents",
+      "description": "Detect large deleted-document counts and ratios.",
+      "thresholds": [
+        {
+          "key": "minimum_deleted_docs",
+          "label": "Minimum deleted docs",
+          "default": 100000,
+          "minimum": 1,
+          "maximum": 1000000000000,
+          "step": 1000
+        },
+        {
+          "key": "ratio",
+          "label": "Ratio (0–1)",
+          "default": 0.2,
+          "minimum": 0.001,
+          "maximum": 1,
+          "step": 0.01
+        }
+      ],
+      "schema_version": 1,
+      "params": [
+        {
+          "name": "index",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "deleted_docs",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "ratio_percent",
+          "type": "number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "code": "INDEX_PRIMARY_SHARD_LARGE",
+      "category": "index",
+      "title": "Large primary shards",
+      "description": "Flag indices whose average primary shard exceeds this size.",
+      "thresholds": [
+        {
+          "key": "warning_bytes",
+          "label": "Warning threshold (bytes)",
+          "default": 53687091200,
+          "minimum": 1,
+          "maximum": 1125899906842624,
+          "step": 1073741824,
+          "unit": "bytes"
+        }
+      ],
+      "schema_version": 1,
+      "params": [
+        {
+          "name": "index",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "average_primary_shard_bytes",
+          "type": "number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "code": "INDEX_PRIMARY_SHARD_SMALL",
+      "category": "index",
+      "title": "Small primary shards",
+      "description": "Detect indices with many documents spread across small shards.",
+      "thresholds": [],
+      "schema_version": 1,
+      "params": [
+        {
+          "name": "index",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "average_primary_shard_bytes",
+          "type": "number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "code": "INDEX_WITHOUT_REPLICAS",
+      "category": "index",
+      "title": "Indices without replicas",
+      "description": "Detect open indices with no replica copies.",
+      "thresholds": [],
+      "schema_version": 1,
+      "params": [
+        {
+          "name": "index",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "code": "JVM_HEAP_PRESSURE",
+      "category": "performance",
+      "title": "JVM heap pressure",
+      "description": "Warn and alert on highest node heap usage.",
+      "thresholds": [
+        {
+          "key": "warning_percent",
+          "label": "Warning %",
+          "default": 80,
+          "minimum": 1,
+          "maximum": 99,
+          "step": 1,
+          "unit": "%"
+        },
+        {
+          "key": "critical_percent",
+          "label": "Critical %",
+          "default": 90,
+          "minimum": 1,
+          "maximum": 100,
+          "step": 1,
+          "unit": "%"
+        }
+      ],
+      "schema_version": 1,
+      "params": [
+        {
+          "name": "node",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "heap_percent",
+          "type": "number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "code": "PERFORMANCE_GC_PRESSURE",
+      "category": "performance",
+      "title": "GC pressure",
+      "description": "Detect elevated GC time over the recent sample window.",
+      "thresholds": [],
+      "schema_version": 1,
+      "params": [
+        {
+          "name": "node",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "gc_seconds",
+          "type": "number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "code": "PERFORMANCE_JVM_HEAP_HIGH",
+      "category": "performance",
+      "title": "Performance JVM heap pressure",
+      "description": "Detect high heap usage using sampled telemetry.",
+      "thresholds": [],
+      "schema_version": 1,
+      "params": [
+        {
+          "name": "node",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "heap_percent",
+          "type": "number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "code": "PERFORMANCE_NODE_CPU_ELEVATED",
+      "category": "performance",
+      "title": "Node CPU elevated",
+      "description": "Detect nodes with elevated CPU utilization.",
+      "thresholds": [],
+      "schema_version": 1,
+      "params": [
+        {
+          "name": "node",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "cpu_percent",
+          "type": "number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "code": "PERFORMANCE_NODE_CPU_HIGH",
+      "category": "performance",
+      "title": "Node CPU critical",
+      "description": "Detect nodes with sustained high CPU utilization.",
+      "thresholds": [],
+      "schema_version": 1,
+      "params": [
+        {
+          "name": "node",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "cpu_percent",
+          "type": "number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "code": "PERFORMANCE_THREAD_POOL_CONGESTION",
+      "category": "performance",
+      "title": "Thread-pool congestion",
+      "description": "Detect queued work and rejected-task rate from sample deltas.",
+      "thresholds": [],
+      "schema_version": 1,
+      "params": [
+        {
+          "name": "node",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "queue",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "rejected_per_second",
+          "type": "number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "code": "THREAD_POOL_REJECTIONS",
+      "category": "performance",
+      "title": "Thread-pool rejections",
+      "description": "Detect cumulative thread-pool task rejections.",
+      "thresholds": [],
+      "schema_version": 1,
+      "params": []
+    },
+    {
+      "code": "SHARD_PLACEMENT_SKEW",
+      "category": "shards",
+      "title": "Shard placement skew",
+      "description": "Detect uneven shard distribution across data nodes.",
+      "thresholds": [],
+      "schema_version": 1,
+      "params": [
+        {
+          "name": "node",
+          "type": "string",
+          "required": true
+        }
+      ]
+    }
+  ]
+}

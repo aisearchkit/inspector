@@ -1,0 +1,103 @@
+package httpapi
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/aisearchkit/inspector/internal/application/devtools"
+)
+
+type devtoolsRequest struct {
+	Method    string `json:"method"`
+	Path      string `json:"path"`
+	Body      string `json:"body"`
+	Confirmed bool   `json:"confirmed"`
+}
+
+func (s *Server) devtools(w http.ResponseWriter, r *http.Request, clusterID int64, tail []string) {
+	if len(tail) == 1 && tail[0] == "mode" {
+		switch r.Method {
+		case http.MethodGet:
+			write(w, 200, s.DevTools.Mode(clusterID))
+		case http.MethodDelete:
+			s.DevTools.DisableMode(clusterID)
+			write(w, 200, map[string]bool{"enabled": false})
+		case http.MethodPost:
+			var in struct {
+				Confirm bool `json:"confirm"`
+			}
+			if err := decode(r, &in); err != nil {
+				fail(w, 400, err)
+				return
+			}
+			mode, err := s.DevTools.EnableMode(clusterID, in.Confirm)
+			if err != nil {
+				fail(w, 400, err)
+				return
+			}
+			write(w, 200, mode)
+		default:
+			method(w)
+		}
+		return
+	}
+	if len(tail) == 1 && tail[0] == "audit" {
+		if r.Method != http.MethodGet {
+			method(w)
+			return
+		}
+		rows, err := s.DevTools.Audit(clusterID)
+		if err != nil {
+			fail(w, 500, err)
+			return
+		}
+		write(w, 200, rows)
+		return
+	}
+	if len(tail) == 1 && tail[0] == "history" {
+		if r.Method != http.MethodGet {
+			method(w)
+			return
+		}
+		rows, err := s.DevTools.History(clusterID)
+		if err != nil {
+			fail(w, 500, err)
+			return
+		}
+		write(w, 200, rows)
+		return
+	}
+	if len(tail) != 0 {
+		fail(w, 404, errors.New("not found"))
+		return
+	}
+	if r.Method != http.MethodPost {
+		method(w)
+		return
+	}
+	var in devtoolsRequest
+	if err := decode(r, &in); err != nil {
+		fail(w, 400, err)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	result, err := s.DevTools.Execute(ctx, clusterID, devtools.DevToolsRequest{Method: in.Method, Path: in.Path, Body: in.Body, Confirmed: in.Confirmed})
+	if err != nil {
+		status := 502
+		if errors.Is(err, devtools.ErrOperationBlocked) {
+			status = 403
+		}
+		if errors.Is(err, devtools.ErrInvalidDevToolsRequest) {
+			status = 400
+		}
+		if errors.Is(err, devtools.ErrClusterNotFound) {
+			status = 404
+		}
+		fail(w, status, err)
+		return
+	}
+	write(w, 200, result)
+}
