@@ -29,8 +29,8 @@ Do not list internal refactors as user-visible features unless they change behav
 8. Verify attestations with GitHub CLI, for example:
 
 ```bash
-gh attestation verify inspect_1.4.0_linux_amd64.tar.gz \
-  --repo sdevit/esinspector
+gh attestation verify inspect_0.1.0_linux_amd64.tar.gz \
+  --repo aisearchkit/inspector
 ```
 
 For an SPDX SBOM attestation, include `--predicate-type https://spdx.dev/Document/v2.3` when verifying the SBOM predicate.

@@ -15,7 +15,7 @@ Download the archive for the target operating system and CPU architecture from t
 Download `SHA256SUMS` alongside the archive and verify the selected file before extracting it. For example, on Linux and macOS:
 
 ```bash
-VERSION=1.4.0
+VERSION=0.1.0
 grep "inspect_${VERSION}_linux_amd64.tar.gz" SHA256SUMS | sha256sum -c -
 ```
 
