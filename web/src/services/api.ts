@@ -3,6 +3,7 @@ import type { PerformanceResponse } from '@/features/performance/types';
 import type { DiagnosticReport, DiagnosticRun, DiagnosticRuleConfig, DiagnosticRuleDefinition, DiagnosticIntervention, DiagnosticRootCauseReview, DiagnosticKnowledgeEntry } from '@/features/diagnostics/types';
 export type RuntimeProfileSnapshot = { timestamp:string; go_version:string; goroutines:number; gomaxprocs:number; cgo_calls:number; heap_alloc_bytes:number; heap_inuse_bytes:number; heap_sys_bytes:number; stack_inuse_bytes:number; stack_sys_bytes:number; sys_bytes:number; total_alloc_bytes:number; mallocs:number; frees:number; num_gc:number; last_gc_at?:string; gc_cpu_fraction:number; process_cpu_seconds:number; process_rss_bytes:number };
 export type RuntimeProfileResponse = { enabled:boolean; snapshot?:RuntimeProfileSnapshot };
+export type ServiceHealth = { status:string; version:string };
 export type Cluster = { id: number; name: string; endpoint: string; auth_type: string; engine?: string; version?: string; distribution?: string; status?: string };
 export type Overview = { name: string; version: string; distribution: string; engine: string; status: string; nodes: number; data_nodes: number; indices: number; shards: number; active_shards: number; relocating_shards: number; initializing_shards: number; unassigned_shards: number; heap_percent: number; disk_percent: number; docs: number; store_bytes: number };
 export type DevtoolsEntry = { id:number; cluster_id:number; method:string; path:string; body:string; status_code:number; duration_ms:number; created_at:string };
@@ -43,6 +44,7 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
 }
 export const api = {
   runtimeProfile: () => call<RuntimeProfileResponse>('/api/runtime/profile'),
+  health: () => call<ServiceHealth>('/api/health'),
   settings: () => call<{proxy_configured:boolean;proxy_display_url:string}>('/api/settings'),
   saveSettings: (proxy_url:string) => call<{proxy_configured:boolean;proxy_display_url:string}>('/api/settings',{method:'PUT',body:JSON.stringify({proxy_url})}),
   webhookSettings: () => call<{configured:boolean}>('/api/notifications/webhook'),
@@ -68,6 +70,7 @@ export const api = {
   diagnosticAlertEvents: (id:number) => call<DiagnosticAlertEvent[]>(`/api/clusters/${id}/alerts/events`),
   notificationHistory: (id:number) => call<NotificationDelivery[]>(`/api/clusters/${id}/alerts/notifications`),
   diagnosticHistory: (id: number, signal?: AbortSignal) => call<DiagnosticRun[]>(`/api/clusters/${id}/diagnostics/history`, {signal}),
+  clearDiagnosticHistory: (id: number) => call<{cleared:boolean}>(`/api/clusters/${id}/diagnostics/history`, {method:'DELETE'}),
   diagnosticRun: (id: number, runId: number) => call<DiagnosticRun>(`/api/clusters/${id}/diagnostics/history/${runId}`),
   diagnosticInterventions: (id: number, signal?: AbortSignal) => call<DiagnosticIntervention[]>(`/api/clusters/${id}/diagnostics/interventions`, {signal}),
   recordDiagnosticIntervention: (id: number, event: DiagnosticIntervention) => call<DiagnosticIntervention>(`/api/clusters/${id}/diagnostics/interventions`, { method: 'POST', body: JSON.stringify(event) }),
@@ -80,9 +83,9 @@ export const api = {
   inspect: (id: number) => call<any>(`/api/clusters/${id}/inspections`, { method: 'POST', signal: AbortSignal.timeout(35_000) }),
   history: (id: number, signal?: AbortSignal) => call<any[]>(`/api/clusters/${id}/inspections`, {signal}),
   devtools: (id:number, data:{method:string;path:string;body:string;confirmed?:boolean}) => call<DevtoolsResult>(`/api/clusters/${id}/devtools`,{method:'POST',body:JSON.stringify(data)}),
-  devtoolsHistory: (id:number) => call<DevtoolsEntry[]>(`/api/clusters/${id}/devtools/history`),
-  operationMode: (id:number) => call<{enabled:boolean;expires_at:string}>(`/api/clusters/${id}/devtools/mode`),
+  devtoolsHistory: (id:number, signal?:AbortSignal) => call<DevtoolsEntry[]>(`/api/clusters/${id}/devtools/history`, {signal}),
+  operationMode: (id:number, signal?:AbortSignal) => call<{enabled:boolean;expires_at:string}>(`/api/clusters/${id}/devtools/mode`, {signal}),
   enableOperationMode: (id:number) => call<{enabled:boolean;expires_at:string}>(`/api/clusters/${id}/devtools/mode`,{method:'POST',body:JSON.stringify({confirm:true})}),
   disableOperationMode: (id:number) => call(`/api/clusters/${id}/devtools/mode`,{method:'DELETE'}),
-  operationAudit: (id:number) => call<OperationAudit[]>(`/api/clusters/${id}/devtools/audit`),
+  operationAudit: (id:number, signal?:AbortSignal) => call<OperationAudit[]>(`/api/clusters/${id}/devtools/audit`, {signal}),
 };

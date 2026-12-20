@@ -292,6 +292,12 @@ func TestDiagnosticsHistoryAndRuleConfigRoutes(t *testing.T) {
 	if globalRes.Code != http.StatusOK || !strings.Contains(globalRes.Body.String(), `"calibration_status":"measurable"`) {
 		t.Fatalf("global root cause knowledge base: %d %s", globalRes.Code, globalRes.Body.String())
 	}
+	if res := request(http.MethodDelete, "/diagnostics/history", ""); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"cleared":true`) {
+		t.Fatalf("clear diagnostic history: %d %s", res.Code, res.Body.String())
+	}
+	if res := request(http.MethodGet, "/diagnostics/history", ""); res.Code != http.StatusOK || strings.TrimSpace(res.Body.String()) != "[]" {
+		t.Fatalf("diagnostic history should be empty after clear: %d %s", res.Code, res.Body.String())
+	}
 }
 
 func TestPerformanceCollectionAPIAndDiagnosticsCorrelation(t *testing.T) {
@@ -589,5 +595,25 @@ func TestRuntimeProfileEndpointDefaultsEnabledAndCanBeDisabled(t *testing.T) {
 	}
 	if disabled.Enabled {
 		t.Fatal("expected runtime profile disabled response")
+	}
+}
+
+func TestNewWithDependenciesWiresFeaturePortsExplicitly(t *testing.T) {
+	st, err := sqlite.Open(filepath.Join(t.TempDir(), "explicit-dependencies.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	api := NewWithDependencies(Dependencies{
+		Clusters: st, Inspections: st, Diagnostics: st,
+		DiagnosticAlerts: st, DiagnosticSchedules: st,
+		Notifications: st, Settings: st, DevTools: st,
+	})
+	if api.Clusters == nil || api.Inspections == nil || api.DevTools == nil {
+		t.Fatal("required application services were not initialized")
+	}
+	if api.AlertRecords == nil || api.ScheduleRecords == nil || api.Diagnostics == nil || api.Notifications == nil || api.Settings == nil {
+		t.Fatal("explicit optional feature ports were not wired")
 	}
 }

@@ -382,6 +382,13 @@ func (s *Service) DiagnosticHistory(id int64, limit int) ([]domain.DiagnosticRun
 	}
 	return s.diagnosticRecords.ListDiagnosticRuns(id, limit)
 }
+func (s *Service) ClearDiagnosticHistory(id int64) error {
+	if s.diagnosticRecords == nil {
+		return fmt.Errorf("diagnostic history persistence is unavailable")
+	}
+	return s.diagnosticRecords.DeleteDiagnosticRuns(id)
+}
+
 func (s *Service) DiagnosticRun(id, runID int64) (domain.DiagnosticRun, error) {
 	if s.diagnosticRecords == nil {
 		return domain.DiagnosticRun{}, fmt.Errorf("diagnostic history persistence is unavailable")

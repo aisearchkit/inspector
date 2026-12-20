@@ -2,6 +2,20 @@
 
 All notable changes to Inspect are documented here. This repository begins its public release history at v0.1.0.
 
+## [0.1.4] - 2026-12-20
+
+### Added
+- Add one-click JSON diagnostic report export in DevTools, combining application build metadata, browser environment, Inspect service version and Go runtime profile, and the currently connected cluster version and health summary.
+- Redact cluster endpoint credentials, query strings and paths; exclude passwords, API keys, request history, audit payloads and index/document contents from exported reports.
+- Include server runtime OS, architecture, compiler and CPU count in runtime profile diagnostics.
+
+### Fixed
+- Keep diagnostic report export available when one or more environment sources cannot be collected, and record collection errors in the report rather than failing the entire export.
+- Keep diagnostic metadata and the release version synchronized with the packaged application version.
+
+### Quality
+- Add browser acceptance coverage for downloaded report contents, server and cluster versions, runtime metadata and credential exclusion.
+
 ## [0.1.3] - 2026-12-20
 
 ### Fixed

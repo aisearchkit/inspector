@@ -321,6 +321,11 @@ func (s *Store) ListDiagnosticRuns(clusterID int64, limit int) ([]domain.Diagnos
 	}
 	return out, rows.Err()
 }
+func (s *Store) DeleteDiagnosticRuns(clusterID int64) error {
+	_, err := s.DB.Exec(`DELETE FROM diagnostic_runs WHERE cluster_id=?`, clusterID)
+	return err
+}
+
 func (s *Store) GetDiagnosticRun(clusterID, runID int64) (domain.DiagnosticRun, error) {
 	var v domain.DiagnosticRun
 	var raw string

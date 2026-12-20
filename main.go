@@ -59,7 +59,17 @@ func main() {
 			log.Printf("close performance metrics storage: %v", closeErr)
 		}
 	}()
-	api := httpapi.New(st, st, st, metricsStore)
+	api := httpapi.NewWithDependencies(httpapi.Dependencies{
+		Clusters:            st,
+		Inspections:         st,
+		Diagnostics:         st,
+		DiagnosticAlerts:    st,
+		DiagnosticSchedules: st,
+		Notifications:       st,
+		Settings:            st,
+		DevTools:            st,
+		Performance:         metricsStore,
+	})
 	api.ProfileEnabled = config.RuntimeProfileEnabled()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

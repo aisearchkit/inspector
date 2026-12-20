@@ -7,7 +7,20 @@ import (
 	"time"
 
 	"github.com/aisearchkit/inspector/internal/application/devtools"
+	"github.com/aisearchkit/inspector/internal/domain"
 )
+
+// devToolsApplication is the use-case port consumed by the HTTP adapter.
+// Keeping the interface here allows the transport layer to be tested without
+// constructing the concrete application service or its infrastructure.
+type devToolsApplication interface {
+	Mode(int64) devtools.OperationMode
+	EnableMode(int64, bool) (devtools.OperationMode, error)
+	DisableMode(int64)
+	History(int64) ([]domain.DevtoolsEntry, error)
+	Audit(int64) ([]domain.OperationAudit, error)
+	Execute(context.Context, int64, devtools.DevToolsRequest) (devtools.DevToolsResult, error)
+}
 
 type devtoolsRequest struct {
 	Method    string `json:"method"`

@@ -46,7 +46,7 @@ func (r clusterRequest) cluster() domain.Cluster {
 }
 
 type Server struct {
-	DevTools        *devtoolsapp.Service
+	DevTools        devToolsApplication
 	Clusters        *clusterapp.Service
 	Inspections     *inspectionapp.Service
 	Performance     *performanceapp.Service
@@ -56,40 +56,86 @@ type Server struct {
 	Notifications   *notifications.Service
 	Mux             *http.ServeMux
 	ProfileEnabled  bool
-	Settings        interface {
-		GetAppSetting(string) (string, error)
-		SaveAppSetting(string, string) error
-	}
+	Settings        repository.ApplicationSettingsRepository
 }
 
-func New(clusters repository.ClusterRepository, inspections repository.InspectionRepository, devtools repository.DevToolsRepository, performanceStores ...repository.PerformanceRepository) *Server {
-	diagnosticRecords, _ := inspections.(repository.DiagnosticsRepository)
-	var performanceRecords repository.PerformanceRepository
-	if len(performanceStores) > 0 {
-		performanceRecords = performanceStores[0]
-	}
+// Dependencies is the explicit application composition contract for the HTTP adapter.
+// Required and optional persistence ports are supplied independently so that enabling
+// one feature never depends on a concrete store satisfying an unrelated interface.
+type Dependencies struct {
+	Clusters            repository.ClusterRepository
+	Inspections         repository.InspectionRepository
+	Diagnostics         repository.DiagnosticsRepository
+	DiagnosticAlerts    repository.DiagnosticAlertRepository
+	DiagnosticSchedules repository.DiagnosticScheduleRepository
+	Notifications       repository.NotificationRepository
+	Settings            repository.ApplicationSettingsRepository
+	DevTools            repository.DevToolsRepository
+	Performance         repository.PerformanceRepository
+}
+
+func NewWithDependencies(deps Dependencies) *Server {
 	var performanceService *performanceapp.Service
-	if performanceRecords != nil {
-		performanceService = performanceapp.New(clusters, performanceRecords)
+	if deps.Performance != nil {
+		performanceService = performanceapp.New(deps.Clusters, deps.Performance)
 	}
-	settings, _ := clusters.(interface {
-		GetAppSetting(string) (string, error)
-		SaveAppSetting(string, string) error
-	})
-	alertRecords, _ := inspections.(repository.DiagnosticAlertRepository)
-	v := &Server{ProfileEnabled: true, Settings: settings, Clusters: clusterapp.New(clusters), Performance: performanceService, AlertRecords: alertRecords, Inspections: inspectionapp.New(clusters, inspections, diagnosticRecords, performanceRecords), DevTools: devtoolsapp.New(clusters, devtools), Mux: http.NewServeMux()}
-	scheduleRecords, _ := inspections.(repository.DiagnosticScheduleRepository)
-	v.ScheduleRecords = scheduleRecords
-	if alertRecords != nil && scheduleRecords != nil {
-		v.Diagnostics = diagnosticscheduler.NewWithSchedules(clusters, alertRecords, v.Inspections, diagnosticscheduler.DefaultConfig(), scheduleRecords)
+	v := &Server{
+		ProfileEnabled:  true,
+		Settings:        deps.Settings,
+		Clusters:        clusterapp.New(deps.Clusters),
+		Performance:     performanceService,
+		AlertRecords:    deps.DiagnosticAlerts,
+		ScheduleRecords: deps.DiagnosticSchedules,
+		Inspections:     inspectionapp.New(deps.Clusters, deps.Inspections, deps.Diagnostics, deps.Performance),
+		DevTools:        devtoolsapp.New(deps.Clusters, deps.DevTools),
+		Mux:             http.NewServeMux(),
+	}
+	if deps.DiagnosticAlerts != nil && deps.DiagnosticSchedules != nil {
+		v.Diagnostics = diagnosticscheduler.NewWithSchedules(deps.Clusters, deps.DiagnosticAlerts, v.Inspections, diagnosticscheduler.DefaultConfig(), deps.DiagnosticSchedules)
 		v.Clusters.SetDeleteHook(v.Diagnostics.CancelCluster)
 	}
-	if notificationRecords, ok := inspections.(repository.NotificationRepository); ok && settings != nil {
-		v.Notifications = notifications.New(settings, notificationRecords)
+	if deps.Notifications != nil && deps.Settings != nil {
+		v.Notifications = notifications.New(deps.Settings, deps.Notifications)
 	}
 	v.routes()
 	return v
 }
+
+// New is retained as a compact convenience constructor for tests and embedders
+// that use a single store implementing the optional repository ports.
+func New(clusters repository.ClusterRepository, inspections repository.InspectionRepository, devtools repository.DevToolsRepository, performanceStores ...repository.PerformanceRepository) *Server {
+	var diagnostics repository.DiagnosticsRepository
+	var alerts repository.DiagnosticAlertRepository
+	var schedules repository.DiagnosticScheduleRepository
+	var notificationRecords repository.NotificationRepository
+	var settings repository.ApplicationSettingsRepository
+	if value, ok := inspections.(repository.DiagnosticsRepository); ok {
+		diagnostics = value
+	}
+	if value, ok := inspections.(repository.DiagnosticAlertRepository); ok {
+		alerts = value
+	}
+	if value, ok := inspections.(repository.DiagnosticScheduleRepository); ok {
+		schedules = value
+	}
+	if value, ok := inspections.(repository.NotificationRepository); ok {
+		notificationRecords = value
+	}
+	if value, ok := clusters.(repository.ApplicationSettingsRepository); ok {
+		settings = value
+	}
+	var performance repository.PerformanceRepository
+	if len(performanceStores) > 0 {
+		performance = performanceStores[0]
+	}
+	return NewWithDependencies(Dependencies{
+		Clusters: clusters, Inspections: inspections, Diagnostics: diagnostics,
+		DiagnosticAlerts: alerts, DiagnosticSchedules: schedules,
+		Notifications: notificationRecords, Settings: settings,
+		DevTools: devtools, Performance: performance,
+	})
+}
+
 func (s *Server) Handler() http.Handler { return securityHeaders(s.Mux) }
 func (s *Server) Wait() {
 	if s.Diagnostics != nil {
@@ -449,12 +495,12 @@ func (s *Server) clusterRoutes(w http.ResponseWriter, r *http.Request) {
 				}
 				write(w, 200, config)
 			case http.MethodPut:
-				var config domain.DiagnosticScheduleConfig
-				if err := decode(r, &config); err != nil {
+				var input diagnosticScheduleRequest
+				if err := decode(r, &input); err != nil {
 					fail(w, 400, err)
 					return
 				}
-				config.ClusterID = id
+				config := input.domain(id)
 				saved, err := s.ScheduleRecords.SaveDiagnosticScheduleConfig(config)
 				if err != nil {
 					fail(w, 400, err)
@@ -492,12 +538,12 @@ func (s *Server) clusterRoutes(w http.ResponseWriter, r *http.Request) {
 				}
 				write(w, http.StatusOK, rows)
 			case http.MethodPost:
-				var review domain.DiagnosticRootCauseReview
-				if err := decode(r, &review); err != nil {
+				var input diagnosticRootCauseReviewRequest
+				if err := decode(r, &input); err != nil {
 					fail(w, 400, err)
 					return
 				}
-				saved, err := s.Inspections.RecordDiagnosticRootCauseReview(id, review)
+				saved, err := s.Inspections.RecordDiagnosticRootCauseReview(id, input.domain())
 				if err != nil {
 					fail(w, 400, err)
 					return
@@ -519,12 +565,12 @@ func (s *Server) clusterRoutes(w http.ResponseWriter, r *http.Request) {
 				write(w, 200, rows)
 				return
 			case http.MethodPost:
-				var event domain.DiagnosticIntervention
-				if err := decode(r, &event); err != nil {
+				var input diagnosticInterventionRequest
+				if err := decode(r, &input); err != nil {
 					fail(w, 400, err)
 					return
 				}
-				saved, err := s.Inspections.RecordDiagnosticIntervention(id, event)
+				saved, err := s.Inspections.RecordDiagnosticIntervention(id, input.domain())
 				if err != nil {
 					fail(w, 400, err)
 					return
@@ -545,17 +591,24 @@ func (s *Server) clusterRoutes(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if len(parts) == 3 && parts[2] == "history" {
-			if r.Method != http.MethodGet {
+			switch r.Method {
+			case http.MethodGet:
+				limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+				rows, err := s.Inspections.DiagnosticHistory(id, limit)
+				if err != nil {
+					fail(w, 500, err)
+					return
+				}
+				write(w, 200, rows)
+			case http.MethodDelete:
+				if err := s.Inspections.ClearDiagnosticHistory(id); err != nil {
+					fail(w, 500, err)
+					return
+				}
+				write(w, http.StatusOK, map[string]bool{"cleared": true})
+			default:
 				method(w)
-				return
 			}
-			limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-			rows, err := s.Inspections.DiagnosticHistory(id, limit)
-			if err != nil {
-				fail(w, 500, err)
-				return
-			}
-			write(w, 200, rows)
 			return
 		}
 		if len(parts) == 4 && parts[2] == "history" {
@@ -587,12 +640,12 @@ func (s *Server) clusterRoutes(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if r.Method == http.MethodPut {
-				var config domain.DiagnosticRuleConfig
-				if err := decode(r, &config); err != nil {
+				var input diagnosticRuleConfigRequest
+				if err := decode(r, &input); err != nil {
 					fail(w, 400, err)
 					return
 				}
-				saved, err := s.Inspections.SaveDiagnosticRules(id, config)
+				saved, err := s.Inspections.SaveDiagnosticRules(id, input.domain())
 				if err != nil {
 					fail(w, 400, err)
 					return

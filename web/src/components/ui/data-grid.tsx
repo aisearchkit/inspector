@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Settings2, MoreHorizontal, Filter } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Settings2, MoreHorizontal, Filter, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Popover, PopoverContent } from '@/components/ui/popover';
@@ -70,7 +70,7 @@ export function DataGrid<T>({ rows, columns, getRowId, empty, labels, pageSize: 
   const colspan=visibleColumns.length+(selection?1:0)+(rowActions?1:0);
   return <div className={cn('ui-data-grid',className)}>
     <div className="ui-data-grid-toolbar">
-      {searchable&&<input className="ui-data-grid-search" aria-label={labels.search||'Search'} placeholder={labels.search||'Search'} value={query} onChange={event=>updateState({globalFilter:event.target.value,pageIndex:0})}/>}
+      {searchable&&<div className="ui-data-grid-search-wrap"><Search size={15} aria-hidden="true"/><input className="ui-data-grid-search" aria-label={labels.search||'Search'} placeholder={labels.search||'Search'} value={query} onChange={event=>updateState({globalFilter:event.target.value,pageIndex:0})}/>{query&&<button type="button" className="ui-data-grid-search-clear" aria-label={t('Clear search')} title={t('Clear search')} onClick={()=>updateState({globalFilter:'',pageIndex:0})}><X size={14}/></button>}</div>}
       <div className="ui-data-grid-toolbar-actions">
         {selectedRows.length>0&&<><span className="ui-data-grid-selected">{selectedRows.length} {labels.selected}</span>{bulkActions.map(action=><Button key={action.label} size="sm" variant={action.destructive?'destructive':'outline'} onClick={()=>{action.onSelect(selectedRows);setSelected(new Set());}}>{action.label}</Button>)}</>}
         <Popover.Root><Popover.Trigger render={<Button size="icon" variant="ghost" className="ui-data-grid-column-trigger" aria-label={labels.columns} title={labels.columns}/>}><Settings2 size={16}/></Popover.Trigger><PopoverContent align="end" className="ui-data-grid-column-menu" aria-label={labels.columns}><div className="ui-data-grid-menu-title">{labels.columns}</div>{orderedColumns.map((column,index)=><div key={column.id} className="ui-data-grid-column-option"><Checkbox aria-label={String(column.header)} checked={state.columnVisibility[column.id]!==false} onCheckedChange={checked=>updateState(current=>({...current,columnVisibility:{...current.columnVisibility,[column.id]:checked}}))}/><span className="min-w-0 flex-1">{column.header}</span><button type="button" aria-label={`Move ${column.id} left`} disabled={index===0} onClick={()=>updateState(current=>({...current,columnOrder:orderedColumns.map(item=>item.id).filter(id=>id!==column.id).flatMap((id,i)=>i===index-1?[column.id,id]:[id])}))}>←</button><button type="button" aria-label={`Move ${column.id} right`} disabled={index===orderedColumns.length-1} onClick={()=>updateState(current=>({...current,columnOrder:orderedColumns.map(item=>item.id).filter(id=>id!==column.id).flatMap((id,i)=>i===index?[id,column.id]:[id])}))}>→</button></div>)}{!columns.length&&<span className="text-muted-foreground">{labels.noColumns}</span>}</PopoverContent></Popover.Root>

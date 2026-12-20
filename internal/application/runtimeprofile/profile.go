@@ -10,6 +10,10 @@ import (
 type Snapshot struct {
 	Timestamp       time.Time `json:"timestamp"`
 	GoVersion       string    `json:"go_version"`
+	GOOS            string    `json:"goos"`
+	GOARCH          string    `json:"goarch"`
+	Compiler        string    `json:"compiler"`
+	NumCPU          int       `json:"num_cpu"`
 	Goroutines      int       `json:"goroutines"`
 	GOMAXPROCS      int       `json:"gomaxprocs"`
 	CGOCalls        int64     `json:"cgo_calls"`
@@ -44,7 +48,7 @@ func Read() Snapshot {
 		lastGC = time.Unix(0, int64(mem.LastGC)).UTC()
 	}
 	return Snapshot{
-		Timestamp: time.Now().UTC(), GoVersion: runtime.Version(), Goroutines: runtime.NumGoroutine(),
+		Timestamp: time.Now().UTC(), GoVersion: runtime.Version(), GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, Compiler: runtime.Compiler, NumCPU: runtime.NumCPU(), Goroutines: runtime.NumGoroutine(),
 		GOMAXPROCS: runtime.GOMAXPROCS(0), CGOCalls: runtime.NumCgoCall(),
 		HeapAllocBytes: mem.HeapAlloc, HeapInuseBytes: mem.HeapInuse, HeapSysBytes: mem.HeapSys,
 		StackInuseBytes: mem.StackInuse, StackSysBytes: mem.StackSys, SysBytes: mem.Sys,

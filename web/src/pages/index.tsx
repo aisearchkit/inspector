@@ -158,6 +158,7 @@ export default function Home() {
       </>}
       <div className={`sider-bottom ${sidebarCollapsed ? 'sider-bottom-collapsed' : ''}`}>
         {!sidebarCollapsed && <span className="copyright">© {new Date().getFullYear()} Inspect</span>}
+        <span className="app-version" title={`${t('Version')} ${__APP_BUILD_INFO__.version}`} aria-label={`${t('Version')} ${__APP_BUILD_INFO__.version}`}>{__APP_BUILD_INFO__.version}</span>
       </div>
     </aside>
     <div className="app-main">
@@ -171,7 +172,7 @@ export default function Home() {
             <span className="cluster-context-dot" />
             <div className="cluster-context-copy"><b>{currentCluster.name}</b><span>{/elasticsearch/i.test(currentCluster.distribution || '') ? 'Elasticsearch' : (currentCluster.distribution || 'Elasticsearch')}</span></div>
           </div> : <UiBadge variant="secondary" className="connection-state">{t('NO CLUSTER')}</UiBadge>}
-          <ShadcnButton variant="ghost" size="icon" className="topbar-refresh" title={t('Refresh')} aria-label={t('Refresh')} onClick={() => {refreshClusters(); if(clusterId) {queryClient.invalidateQueries({queryKey:['cluster',clusterId]});}}}><RefreshCw size={16}/></ShadcnButton>
+          {active==='overview'&&<ShadcnButton variant="ghost" size="icon" className="topbar-refresh" title={t('Refresh')} aria-label={t('Refresh')} onClick={() => {refreshClusters(); if(clusterId) {queryClient.invalidateQueries({queryKey:['cluster',clusterId]});}}}><RefreshCw size={16}/></ShadcnButton>}
           <ShadcnButton onClick={() => {setAuthType('none');setConnectionError(null);setWizardOpen(true);}}><Plus size={15}/>{t('Add cluster')}</ShadcnButton>
         </div>
       </div>
