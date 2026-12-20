@@ -2,6 +2,21 @@
 
 All notable changes to Inspect are documented here. This repository begins its public release history at v0.1.0.
 
+## [0.1.3] - 2026-12-20
+
+### Fixed
+- Move settings navigation into a compact floating preferences menu so it no longer consumes a permanent page column.
+- Place webhook test notification at the leading edge of the webhook action row, with clear/save actions grouped at the trailing edge.
+- Reflow shard analyzer search and state filters to prevent control collisions at desktop and mobile widths.
+- Add thread-pool name filtering and sortable columns for queue, active threads, peak queue, rejected delta and rejection rate.
+- Make table sorting indicators, filter affordances and select popup sizing consistent across shared table experiences.
+- Improve inspection result transparency by showing all baseline checks, including healthy checks, their coverage and duration.
+- Replace the oversized DevTools execution action with a compact, accessible run control.
+
+### Quality
+- Add browser regression checks for floating settings navigation, mobile shard-filter geometry, and thread-pool filtering and sorting.
+- Verify frontend typecheck, complete unit tests, i18n, UI quality, production build, Playwright browser acceptance, Go race tests and vet.
+
 ## [0.1.2] - 2026-12-20
 
 ### Fixed

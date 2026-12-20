@@ -59,7 +59,7 @@ export default function Home() {
   const [authType, setAuthType] = useState('none');
   const [testing, setTesting] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
-  const [inspectionFindings, setInspectionFindings] = useState<any[] | null>(null);
+  const [inspectionFindings, setInspectionFindings] = useState<any | null>(null);
   const [selectedIndex, setSelectedIndex] = useState<string | undefined>();
   const [showBackToTop, setShowBackToTop] = useState(false);
   useEffect(() => { const update = () => setShowBackToTop(window.scrollY > 360); update(); window.addEventListener('scroll', update, { passive: true }); return () => window.removeEventListener('scroll', update); }, []);
@@ -92,7 +92,7 @@ export default function Home() {
 
   const runInspection = async () => {
     if (!clusterId) return;
-    try { const result = await api.inspect(clusterId); setInspectionFindings(result.findings || []); }
+    try { const result = await api.inspect(clusterId); setInspectionFindings(result); }
     catch (e: any) { toast.error(e?.status === 502 ? t('Inspection failed. The cluster did not respond in time. Check cluster health and retry.') : e.message || t('Inspection failed')); }
   };
 

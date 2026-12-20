@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DataTable } from './data-table';
 
@@ -6,6 +6,17 @@ describe('DataTable', () => {
   it('renders empty state consistently', () => {
     render(<DataTable columns={['Index']} rows={[]} empty="No indices"/>);
     expect(screen.getByRole('status').textContent).toBe('No indices');
+  });
+  it('sorts rows from a single sortable column header and shows direction', () => {
+    render(<DataTable columns={['Index','Count']} rows={[[ 'logs-10', 10 ],[ 'logs-2', 2 ],[ 'logs-1', 1 ]]} />);
+    const table = screen.getByRole('table');
+    const header = within(table).getByRole('button', { name: /Index/ });
+    fireEvent.click(header);
+    expect(within(table).getAllByRole('row')[1].textContent).toContain('logs-1');
+    expect(within(table).getAllByRole('columnheader')[0].getAttribute('aria-sort')).toBe('ascending');
+    fireEvent.click(header);
+    expect(within(table).getAllByRole('row')[1].textContent).toContain('logs-10');
+    expect(within(table).getAllByRole('columnheader')[0].getAttribute('aria-sort')).toBe('descending');
   });
   it('supports pointer and keyboard row selection', () => {
     const onRowClick=vi.fn();

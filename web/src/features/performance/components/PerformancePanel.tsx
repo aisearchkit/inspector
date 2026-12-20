@@ -5,7 +5,7 @@ import '@/shared/i18n/features';
 import { diagnosticMessage } from '@/shared/i18n/diagnostics';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/toast';
-import { RefreshCw, Zap } from 'lucide-react';
+import { RefreshCw, Zap, ArrowDown, ArrowUp, ArrowUpDown, Filter } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DataGrid } from '@/components/ui/data-grid';
 import { DataGridRequestStatus } from '@/components/ui/data-grid-controls';
@@ -104,15 +104,29 @@ function ThreadPoolHotspots({ trends }: { trends: PerformanceTrend[] }) {
  const { t } = useTranslation('features');
  const available = trends.filter(trend => trend.thread_pool_available && (trend.thread_pools ?? []).length > 0);
  const [nodeId, setNodeId] = useState('');
+ const [filter, setFilter] = useState('');
+ const [sort, setSort] = useState<{id:string;direction:'asc'|'desc'}>({id:'rejected_per_second',direction:'desc'});
  const selected = available.find(trend => trend.node_id === nodeId) ?? available[0];
- const pools = [...(selected?.thread_pools ?? [])].sort((a,b) => b.rejected_per_second-a.rejected_per_second || b.queue-a.queue);
+ const columns = [
+  {id:'name',label:t('Thread pool'),value:(pool:any)=>pool.name,number:false},
+  {id:'queue',label:t('Queue'),value:(pool:any)=>pool.queue_available?pool.queue:undefined,number:true},
+  {id:'active',label:t('Active'),value:(pool:any)=>pool.active_available?pool.active:undefined,number:true},
+  {id:'peak_queue',label:t('Peak queue'),value:(pool:any)=>pool.queue_available?pool.peak_queue:undefined,number:true},
+  {id:'rejected_delta',label:t('Rejected delta'),value:(pool:any)=>pool.rejected_available&&!pool.counter_reset?pool.rejected_delta:undefined,number:true},
+  {id:'rejected_per_second',label:t('Rejections/s'),value:(pool:any)=>pool.rejected_per_second,number:true},
+ ];
+ const column=columns.find(item=>item.id===sort.id) ?? columns[5];
+ const pools = [...(selected?.thread_pools ?? [])].filter(pool=>pool.name.toLowerCase().includes(filter.trim().toLowerCase())).sort((a:any,b:any)=>{
+  const av=column.value(a),bv=column.value(b);const result=av==null?(bv==null?0:1):bv==null?-1:column.number?Number(av)-Number(bv):String(av).localeCompare(String(bv),undefined,{numeric:true,sensitivity:'base'});return sort.direction==='asc'?result:-result;
+ });
+ const toggleSort=(id:string)=>setSort(current=>({id,direction:current.id===id&&current.direction==='asc'?'desc':'asc'}));
  if (!available.length) return null;
  return <Panel title={t("Thread-pool hotspots")} extra={<div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">{t("Node")}</span><SelectField aria-label={t("Select node")} className="min-w-48" value={selected?.node_id ?? ''} onValueChange={setNodeId} options={available.map(item=>({value:item.node_id,label:item.node_name || item.node_id}))}/></div>}>
   <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4"><Metric label={t("Thread pools")} value={pools.length}/><Metric label={t("Queued tasks")} value={pools.reduce((sum,item)=>sum+(item.queue_available?item.queue:0),0)}/><Metric label={t("Rejected tasks/s")} value={pools.reduce((sum,item)=>sum+item.rejected_per_second,0).toFixed(2)}/><Metric label={t("Active threads")} value={pools.reduce((sum,item)=>sum+(item.active_available?item.active:0),0)}/></div>
-  <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">{t("Thread pool")}</th><th className="px-3 py-2 text-right font-medium">{t("Queue")}</th><th className="px-3 py-2 text-right font-medium">{t("Active")}</th><th className="px-3 py-2 text-right font-medium">{t("Peak queue")}</th><th className="px-3 py-2 text-right font-medium">{t("Rejected delta")}</th><th className="px-3 py-2 text-right font-medium">{t("Rejections/s")}</th></tr></thead><tbody>{pools.map(pool=><tr key={pool.name} className="border-b border-border/60 last:border-0 hover:bg-muted/30"><td className="px-3 py-2 font-medium">{pool.name}</td><td className="px-3 py-2 text-right tabular-nums">{pool.queue_available?formatNumber(pool.queue):'—'}</td><td className="px-3 py-2 text-right tabular-nums">{pool.active_available?formatNumber(pool.active):'—'}</td><td className="px-3 py-2 text-right tabular-nums">{pool.queue_available?formatNumber(pool.peak_queue):'—'}</td><td className="px-3 py-2 text-right tabular-nums">{pool.rejected_available&&!pool.counter_reset?formatNumber(pool.rejected_delta):'—'}</td><td className={`px-3 py-2 text-right tabular-nums font-medium ${pool.rejected_per_second>0?'text-amber-600':''}`}>{pool.rejected_per_second.toFixed(2)}</td></tr>)}</tbody></table></div>
+  <div className="thread-pool-toolbar"><label className="thread-pool-filter"><Filter size={14}/><input aria-label={t('Filter thread pools')} placeholder={t('Filter thread pools')} value={filter} onChange={event=>setFilter(event.target.value)}/></label><span className="text-xs text-muted-foreground">{pools.length} / {(selected?.thread_pools ?? []).length}</span></div>
+  <div className="overflow-x-auto"><table className="thread-pool-table w-full min-w-[620px] text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground">{columns.map(item=><th key={item.id} className={item.id==='name'?'':'text-right'} aria-sort={sort.id===item.id?(sort.direction==='asc'?'ascending':'descending'):'none'}><button type="button" className={item.id==='name'?'':'ml-auto'} onClick={()=>toggleSort(item.id)}>{item.label}{sort.id===item.id?(sort.direction==='asc'?<ArrowUp size={12}/>:<ArrowDown size={12}/>):<ArrowUpDown size={12} className="thread-pool-sort-idle"/>}</button></th>)}</tr></thead><tbody>{pools.map(pool=><tr key={pool.name} className="border-b border-border/60 last:border-0 hover:bg-muted/30"><td className="px-3 py-2 font-medium">{pool.name}</td><td className="px-3 py-2 text-right tabular-nums">{pool.queue_available?formatNumber(pool.queue):'—'}</td><td className="px-3 py-2 text-right tabular-nums">{pool.active_available?formatNumber(pool.active):'—'}</td><td className="px-3 py-2 text-right tabular-nums">{pool.queue_available?formatNumber(pool.peak_queue):'—'}</td><td className="px-3 py-2 text-right tabular-nums">{pool.rejected_available&&!pool.counter_reset?formatNumber(pool.rejected_delta):'—'}</td><td className={`px-3 py-2 text-right tabular-nums font-medium ${pool.rejected_per_second>0?'text-amber-600':''}`}>{pool.rejected_per_second.toFixed(2)}</td></tr>)}</tbody></table>{!pools.length&&<p className="py-6 text-center text-sm text-muted-foreground">{t('No thread pools match the filter')}</p>}</div>
  </Panel>;
 }
-
 function NodeCard({ trend }: { trend: PerformanceTrend }) {
  const { t } = useTranslation('features');
  const latest=trend.samples[trend.samples.length-1];if(!latest)return null;const cpu=latest.cpu_percent;const heap=latest.heap_used_percent;const queue=sum(latest.thread_pool_queue);const pools=Object.keys(latest.thread_pool_queue??{});

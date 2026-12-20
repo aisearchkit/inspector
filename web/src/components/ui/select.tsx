@@ -39,8 +39,17 @@ export function SelectField({ value, defaultValue, onValueChange, options, place
     const openBelow = spaceBelow >= Math.min(220, spaceAbove) || spaceBelow >= spaceAbove;
     const maxHeight = Math.max(80, Math.min(280, openBelow ? spaceBelow : spaceAbove));
     const top = openBelow ? Math.min(window.innerHeight - maxHeight - 8, rect.bottom + 6) : Math.max(8, rect.top - maxHeight - 6);
-    setPosition({top,left:Math.max(8,Math.min(rect.left,window.innerWidth-rect.width-8)),width:Math.min(rect.width,window.innerWidth-16),maxHeight});
-  }, []);
+    const labelLength = (value: React.ReactNode): number => {
+      if (typeof value === 'string' || typeof value === 'number') return String(value).length;
+      if (Array.isArray(value)) return value.reduce((sum, item) => sum + labelLength(item), 0);
+      return 0;
+    };
+    const longest = Math.max(0, ...options.map(option => labelLength(option.label)));
+    const desiredWidth = Math.max(rect.width, Math.min(440, 48 + longest * 7.2));
+    const width = Math.min(desiredWidth, window.innerWidth - 16);
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+    setPosition({top,left,width,maxHeight});
+  }, [options]);
   const show = React.useCallback(() => {
     if (disabled || !triggerRef.current) return;
     updatePosition();
@@ -91,7 +100,7 @@ export function SelectField({ value, defaultValue, onValueChange, options, place
       <span className="ui-select-chevron"><ChevronDown size={15}/></span>
     </button>
     {open && createPortal(<div ref={listRef} id={listId} role="listbox" aria-label={aria['aria-label']} className={cn('ui-select-popup',popupClassName)} style={{position:'fixed',top:position.top,left:position.left,width:position.width,maxHeight:position.maxHeight,zIndex:10000}}>
-      {options.map((option,index)=><div key={option.value} id={`${listId}-option-${index}`} role="option" aria-selected={option.value===selectedValue} aria-disabled={option.disabled||undefined} data-option-index={index} data-highlighted={index===activeIndex||undefined} data-selected={option.value===selectedValue||undefined} className="ui-select-item" onMouseEnter={()=>!option.disabled&&setActiveIndex(index)} onMouseDown={event=>event.preventDefault()} onClick={()=>choose(option)}>{option.label}{option.value===selectedValue&&<Check size={14} className="ui-select-item-indicator"/>}</div>)}
+      {options.map((option,index)=><div key={option.value} id={`${listId}-option-${index}`} role="option" aria-selected={option.value===selectedValue} aria-disabled={option.disabled||undefined} data-option-index={index} data-highlighted={index===activeIndex||undefined} data-selected={option.value===selectedValue||undefined} className="ui-select-item" onMouseEnter={()=>!option.disabled&&setActiveIndex(index)} onMouseDown={event=>event.preventDefault()} onClick={()=>choose(option)} title={typeof option.label === 'string' ? option.label : undefined}><span className="ui-select-item-label">{option.label}</span>{option.value===selectedValue&&<Check size={14} className="ui-select-item-indicator"/>}</div>)}
     </div>,document.body)}
   </div>;
 }

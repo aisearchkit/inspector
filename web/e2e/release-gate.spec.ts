@@ -141,6 +141,25 @@ test('cluster connection, health states, indices, mapping, shards and recovery',
 
   await page.getByRole('button', { name: /Shard Analyzer/i }).click();
   await expect(page.getByText(/UNASSIGNED|未分配/i).first()).toBeVisible({ timeout: 10000 });
+  const shardFilter = page.getByLabel('Filter shards');
+  const shardControls = page.locator('.shard-analyzer-controls');
+  const shardStateFilter = shardControls.getByRole('button', { name: 'Shard state' });
+  await expect(shardFilter).toBeVisible();
+  await expect(shardStateFilter).toBeVisible();
+  const desktopFilterBox = await shardFilter.boundingBox();
+  const desktopStateBox = await shardStateFilter.boundingBox();
+  expect(desktopFilterBox).not.toBeNull();
+  expect(desktopStateBox).not.toBeNull();
+  expect(desktopFilterBox!.x + desktopFilterBox!.width).toBeLessThanOrEqual(desktopStateBox!.x + 1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileFilterBox = await shardFilter.boundingBox();
+  const mobileStateBox = await shardStateFilter.boundingBox();
+  expect(mobileFilterBox).not.toBeNull();
+  expect(mobileStateBox).not.toBeNull();
+  expect(mobileFilterBox!.x + mobileFilterBox!.width).toBeLessThanOrEqual(390);
+  expect(mobileStateBox!.x + mobileStateBox!.width).toBeLessThanOrEqual(390);
+  expect(mobileStateBox!.y).toBeGreaterThanOrEqual(mobileFilterBox!.y + mobileFilterBox!.height - 1);
+  await page.setViewportSize({ width: 1280, height: 800 });
   const shardRefresh = page.getByRole('button', { name: /Refresh topology/i });
   await expect(shardRefresh).toBeVisible();
   await expect(shardRefresh).not.toContainText(/Refresh/i);
@@ -310,8 +329,21 @@ test('diagnostic rule configuration and node-selectable thread-pool hotspots', a
   await page.getByRole('option', { name: /mock-node-2/i }).click();
   await expect(page.getByText('write', { exact: true })).toBeVisible();
   await expect(page.getByText('Thread-pool hotspots', { exact: true })).toBeVisible();
+  const poolFilter = page.getByRole('textbox', { name: 'Filter thread pools' });
+  await expect(poolFilter).toBeVisible();
+  await poolFilter.fill('write');
+  await expect(page.locator('.thread-pool-table tbody tr')).toHaveCount(1);
+  await poolFilter.fill('does-not-exist');
+  await expect(page.getByText('No thread pools match the filter')).toBeVisible();
+  await poolFilter.fill('');
+  const queueSort = page.locator('.thread-pool-table thead th').nth(1);
+  await queueSort.getByRole('button').click();
+  await expect(queueSort).toHaveAttribute('aria-sort', 'ascending');
+  await queueSort.getByRole('button').click();
+  await expect(queueSort).toHaveAttribute('aria-sort', 'descending');
 
   await page.getByRole('button', { name: /Settings/i }).click();
+  await page.locator('.settings-floating-menu > summary').click();
   await page.getByRole('tab', { name: /Appearance/i }).click();
   await page.getByLabel(/Language/i).click();
   await page.getByRole('option', { name: /简体中文/i }).click();
@@ -330,13 +362,19 @@ test('proxy save, masked readback, replacement and clear', async ({ page }) => {
   await expect(refreshButton).toBeVisible();
   await expect(refreshButton).not.toContainText('Refresh');
   await page.getByRole('button', { name: /Settings/i }).click();
-  await expect(page.getByRole('tablist', { name: /Settings sections/i })).toBeVisible();
-  const settingsRail = await page.locator('.settings-tabs').boundingBox();
+  const settingsMenu = page.locator('.settings-floating-menu');
+  await expect(settingsMenu).toBeVisible();
+  const settingsTrigger = settingsMenu.locator('summary');
+  await expect(settingsTrigger).toBeVisible();
+  const settingsTriggerBox = await settingsTrigger.boundingBox();
   const settingsContent = await page.locator('.settings-tab-panel').boundingBox();
-  expect(settingsRail).not.toBeNull();
+  expect(settingsTriggerBox).not.toBeNull();
   expect(settingsContent).not.toBeNull();
-  expect(settingsRail!.x).toBeGreaterThan(settingsContent!.x);
-  await expect(page.locator('.settings-tabs')).toHaveCSS('position', 'sticky');
+  expect(settingsTriggerBox!.x).toBeGreaterThan(settingsContent!.x);
+  await settingsTrigger.click();
+  await expect(page.getByRole('tablist', { name: /Settings sections/i })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: /Settings sections/i })).toHaveAttribute('aria-orientation', 'vertical');
+  await expect(page.locator('.settings-tabs')).toHaveCSS('position', 'absolute');
   await expect(page.getByRole('tab', { name: /Network/i })).toHaveAttribute('aria-selected', 'true');
   const webhook = page.getByLabel(/Webhook URL/i);
   await expect(webhook).toHaveAttribute('type', 'password');
@@ -439,6 +477,7 @@ test('large index treemap stays responsive, uses distinct colors and inherits da
 test('settings tabs, locale, themes, switch, select and responsive layouts', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /Settings/i }).click();
+  await page.locator('.settings-floating-menu > summary').click();
   await page.getByRole('tab', { name: /Appearance/i }).click();
   await expect(page.getByRole('tabpanel')).toBeVisible();
   const language = page.getByLabel(/Language/i);
@@ -471,10 +510,15 @@ test('settings tabs, locale, themes, switch, select and responsive layouts', asy
   await sidebarSwitch.click();
   await expect(sidebarSwitch).toHaveAttribute('aria-checked', 'false');
   await expect(sidebarSwitch).not.toHaveAttribute('data-checked', '');
+  await page.locator('.settings-floating-menu > summary').click();
   await page.getByRole('tab', { name: /^Workspace$/i }).click();
   await expect(page.getByText(/Preferences are stored in this browser/i)).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.settings-floating-menu > summary').click();
   await expect(page.getByRole('tablist', { name: /Settings sections/i })).toBeVisible();
+  const floatingMenuBox = await page.locator('.settings-tabs').boundingBox();
+  expect(floatingMenuBox).not.toBeNull();
+  expect(floatingMenuBox!.x + floatingMenuBox!.width).toBeLessThanOrEqual(390);
   await page.screenshot({ path: 'test-results/mobile-settings.png', fullPage: true });
 });
 

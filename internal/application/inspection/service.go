@@ -42,6 +42,7 @@ func (s *Service) client(id int64) (platformengine.EngineAdapter, error) {
 	return platformengine.NewEngineAdapter(c)
 }
 func (s *Service) Run(ctx context.Context, id int64) (map[string]any, error) {
+	startedAt := time.Now().UTC()
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	cl, err := s.client(id)
@@ -70,13 +71,100 @@ func (s *Service) Run(ctx context.Context, id int64) (map[string]any, error) {
 		return nil, err
 	}
 	findings := legacyinspection.Default().Run(legacyinspection.Snapshot{Overview: o, Indices: indices})
-	raw, _ := json.Marshal(findings)
+	checks := buildBaselineChecks(o, indices, findings)
+	finishedAt := time.Now().UTC()
+	result := map[string]any{
+		"findings":     findings,
+		"checks":       checks,
+		"started_at":   startedAt,
+		"finished_at":  finishedAt,
+		"duration_ms":  finishedAt.Sub(startedAt).Milliseconds(),
+		"data_sources": []string{"/", "/_cluster/health", "/_cluster/stats", "/_nodes/stats/jvm,fs,process,thread_pool", "/_cat/indices"},
+	}
+	raw, _ := json.Marshal(result)
 	saved, err := s.records.SaveInspection(domain.Inspection{ClusterID: id, Status: "completed", FindingCount: len(findings), Findings: raw})
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"id": saved.ID, "status": "completed", "finding_count": len(findings), "findings": findings}, nil
+	result["id"] = saved.ID
+	result["status"] = "completed"
+	result["finding_count"] = len(findings)
+	return result, nil
 }
+
+type baselineCheck struct {
+	Code        string `json:"code"`
+	Title       string `json:"title"`
+	Status      string `json:"status"`
+	Description string `json:"description"`
+	Checked     int    `json:"checked"`
+	Findings    int    `json:"findings"`
+	Source      string `json:"source"`
+}
+
+func buildBaselineChecks(o platformengine.Overview, indices []platformengine.Index, findings []legacyinspection.Finding) []baselineCheck {
+	type definition struct {
+		code, title, description, source string
+		checked                          int
+	}
+	defs := []definition{
+		{"CLUSTER_HEALTH", "集群健康状态", "检查集群是否处于 green 状态。", "_cluster/health", 1},
+		{"JVM_HEAP", "JVM 堆内存压力", "检查集群节点 JVM 堆使用率是否达到告警阈值（80% / 90%）。", "/_nodes/stats/jvm,fs,process,thread_pool", o.Nodes},
+		{"UNASSIGNED_SHARDS", "未分配分片", "检查集群是否存在未分配分片。", "_cluster/health", 1},
+		{"SHARD_COUNT", "集群分片数量", "检查集群分片总数是否超过 1,000。", "_cluster/health", 1},
+		{"ZERO_REPLICAS", "索引副本安全", "检查开放索引是否配置至少一个副本。", "_cat/indices", len(indices)},
+		{"SHARD_SIZE", "主分片大小", "检查索引平均主分片大小是否过大或过小。", "_cat/indices", len(indices)},
+		{"DELETED_DOCS", "已删除文档比例", "检查索引已删除文档数量及占比。", "_cat/indices", len(indices)},
+	}
+	checks := make([]baselineCheck, 0, len(defs))
+	for _, d := range defs {
+		status := "passed"
+		count := 0
+		for _, f := range findings {
+			match := false
+			switch d.code {
+			case "CLUSTER_HEALTH":
+				match = f.Code == "CLUSTER_RED" || f.Code == "CLUSTER_YELLOW"
+			case "JVM_HEAP":
+				match = f.Code == "JVM_HEAP_HIGH"
+			case "UNASSIGNED_SHARDS":
+				match = f.Code == "SHARDS_UNASSIGNED"
+			case "SHARD_COUNT":
+				match = f.Code == "SHARD_COUNT_HIGH"
+			case "ZERO_REPLICAS":
+				match = f.Code == "INDEX_NO_REPLICAS"
+			case "SHARD_SIZE":
+				match = f.Code == "SHARD_SIZE_LARGE" || f.Code == "SHARD_SIZE_SMALL"
+			case "DELETED_DOCS":
+				match = f.Code == "INDEX_DELETED_DOCS"
+			}
+			if match {
+				count++
+				switch f.Severity {
+				case "critical":
+					status = "critical"
+				case "warning":
+					if status != "critical" {
+						status = "warning"
+					}
+				case "info":
+					if status == "passed" {
+						status = "info"
+					}
+				}
+			}
+		}
+		if d.code == "CLUSTER_HEALTH" && o.Status == "" || d.code == "JVM_HEAP" && o.HeapPercent <= 0 {
+			status = "skipped"
+		}
+		if d.source == "_cat/indices" && len(indices) == 0 {
+			status = "skipped"
+		}
+		checks = append(checks, baselineCheck{Code: d.code, Title: d.title, Status: status, Description: d.description, Checked: d.checked, Findings: count, Source: d.source})
+	}
+	return checks
+}
+
 func (s *Service) RunDiagnostics(ctx context.Context, id int64) (domain.DiagnosticReport, error) {
 	if s.diagnosticRecords == nil {
 		return domain.DiagnosticReport{}, fmt.Errorf("diagnostic history persistence is unavailable")

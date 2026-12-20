@@ -16,8 +16,8 @@ type Props = {
   testing: boolean;
   connectionError: string | null;
   onWizardSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  inspectionFindings: any[] | null;
-  setInspectionFindings: (findings: any[] | null) => void;
+  inspectionFindings: any | null;
+  setInspectionFindings: (result: any | null) => void;
 };
 
 export default function ClusterDialogs({ wizardOpen, setWizardOpen, authType, setAuthType, testing, connectionError, onWizardSubmit, inspectionFindings, setInspectionFindings }: Props) {
@@ -27,7 +27,8 @@ export default function ClusterDialogs({ wizardOpen, setWizardOpen, authType, se
       <Dialog.Portal><Dialog.Backdrop className="dialog-overlay ui-dialog-backdrop"/><Dialog.Popup className="cluster-dialog inspection-dialog ui-dialog-popup">
         <Dialog.Title className="cluster-dialog-title">{t('Inspection completed')}</Dialog.Title>
         <Dialog.Description className="wizard-intro">{t('Findings from the latest cluster inspection.')}</Dialog.Description>
-        <div className="inspection-findings">{(inspectionFindings || []).length ? inspectionFindings?.map((finding, index) => <div key={`${finding.title}-${index}`} className={`inspection-finding severity-${finding.severity || 'info'}`}><strong>{diagnosticMessage(finding.message_code || finding.code, 'title', finding.message_params, finding.title, 'inspection')}</strong><p>{diagnosticMessage(finding.message_code || finding.code, 'summary', finding.message_params, finding.detail, 'inspection')}</p></div>) : <p>{t('No findings were reported.')}</p>}</div>
+        {inspectionFindings?.checks?.length > 0 && <section className="mb-3 rounded-lg border p-3"><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><strong>{t('Inspection coverage')}</strong><span className="text-xs text-muted-foreground">{t('Executed checks')}: {inspectionFindings.checks.length} · {t('Duration')}: {inspectionFindings.duration_ms ?? 0} ms</span></div><div className="grid gap-2 sm:grid-cols-2">{inspectionFindings.checks.map((check: any) => <article key={check.code} className={`rounded-md border p-2 text-sm ${check.status === 'passed' ? 'border-emerald-500/25 bg-emerald-500/5' : check.status === 'critical' ? 'border-red-500/30 bg-red-500/5' : check.status === 'warning' ? 'border-amber-500/30 bg-amber-500/5' : check.status === 'info' ? 'border-blue-500/25 bg-blue-500/5' : 'bg-muted/40'}`}><div className="flex items-center justify-between gap-2"><strong>{t(check.title)}</strong><span className="text-xs font-semibold">{t(check.status)}</span></div><p className="mt-1 text-xs text-muted-foreground">{t(check.description)}</p><div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground"><span>{t('Checked')}: {check.checked}</span><span>{t('Findings')}: {check.findings}</span><code>{check.source}</code></div></article>)}</div></section>}
+        <div className="inspection-findings">{(inspectionFindings?.findings || []).length ? inspectionFindings.findings.map((finding: any, index: number) => <div key={`${finding.title}-${index}`} className={`inspection-finding severity-${finding.severity || 'info'}`}><strong>{diagnosticMessage(finding.message_code || finding.code, 'title', finding.message_params, finding.title, 'inspection')}</strong><p>{diagnosticMessage(finding.message_code || finding.code, 'summary', finding.message_params, finding.detail, 'inspection')}</p></div>) : <p>{t('No findings were reported.')}</p>}</div>
         <div className="cluster-dialog-actions"><Button onClick={() => setInspectionFindings(null)}>{t('Close')}</Button></div>
         <Dialog.Close className="dialog-close" aria-label={t('Close')}>×</Dialog.Close>
       </Dialog.Popup></Dialog.Portal>

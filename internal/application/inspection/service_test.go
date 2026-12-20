@@ -17,6 +17,8 @@ import (
 	_ "github.com/aisearchkit/inspector/internal/engines/elasticsearch"
 	_ "github.com/aisearchkit/inspector/internal/engines/opensearch"
 	"github.com/aisearchkit/inspector/internal/infrastructure/persistence/sqlite"
+	legacyinspection "github.com/aisearchkit/inspector/internal/inspection"
+	platformengine "github.com/aisearchkit/inspector/internal/platform/engine"
 )
 
 type diagnosticPerformanceRepo struct{ rows []domain.PerformanceSample }
@@ -260,5 +262,94 @@ func TestInterventionRejectsControlNodesInsideAffectedScope(t *testing.T) {
 	_, err = service.RecordDiagnosticIntervention(cluster.ID, domain.DiagnosticIntervention{RootCauseID: root.ID, Title: "Tune", Action: "Change", OccurredAt: time.Now().UTC(), ControlNodeIDs: []string{"data-a"}})
 	if err == nil || !strings.Contains(err.Error(), "must not overlap") {
 		t.Fatalf("affected node must not be accepted as control: %v", err)
+	}
+}
+
+func TestBuildBaselineChecksReportsPassingAndWarningRules(t *testing.T) {
+	overview := platformengine.Overview{Status: "yellow", Nodes: 2, HeapPercent: 95, UnassignedShards: 3, Shards: 1201}
+	indices := []platformengine.Index{{Name: "logs", Status: "open", Primaries: 2, Replicas: 0, Docs: 2000000, DeletedDocs: 500000, PrimaryStoreBytes: 120 << 30}}
+	findings := legacyinspection.Default().Run(legacyinspection.Snapshot{Overview: overview, Indices: indices})
+	checks := buildBaselineChecks(overview, indices, findings)
+	if len(checks) != 7 {
+		t.Fatalf("expected all seven baseline checks, got %d", len(checks))
+	}
+	statuses := map[string]string{}
+	for _, check := range checks {
+		statuses[check.Code] = check.Status
+	}
+	for code, want := range map[string]string{"CLUSTER_HEALTH": "warning", "JVM_HEAP": "critical", "UNASSIGNED_SHARDS": "critical", "SHARD_COUNT": "warning", "ZERO_REPLICAS": "warning", "SHARD_SIZE": "warning", "DELETED_DOCS": "warning"} {
+		if statuses[code] != want {
+			t.Errorf("%s status = %q, want %q", code, statuses[code], want)
+		}
+	}
+}
+
+func TestBuildBaselineChecksShowsHealthyRulesAsPassed(t *testing.T) {
+	overview := platformengine.Overview{Status: "green", Nodes: 2, HeapPercent: 45, UnassignedShards: 0, Shards: 20}
+	indices := []platformengine.Index{{Name: "logs", Status: "open", Primaries: 2, Replicas: 1, Docs: 1000000, DeletedDocs: 1000, PrimaryStoreBytes: 4 << 30}}
+	findings := legacyinspection.Default().Run(legacyinspection.Snapshot{Overview: overview, Indices: indices})
+	checks := buildBaselineChecks(overview, indices, findings)
+	if len(checks) != 7 {
+		t.Fatalf("expected all seven baseline checks, got %d", len(checks))
+	}
+	for _, check := range checks {
+		if check.Status != "passed" {
+			t.Errorf("expected %s to pass, got %s", check.Code, check.Status)
+		}
+	}
+}
+
+func TestRunCollectsLiveEndpointsAndPersistsCheckCoverage(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"cluster_name": "inspection-test", "version": map[string]any{"number": "8.15.0"}})
+	})
+	mux.HandleFunc("/_cluster/health", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"status": "green", "number_of_nodes": 1, "number_of_data_nodes": 1, "active_shards": 4, "unassigned_shards": 0})
+	})
+	mux.HandleFunc("/_cluster/stats", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"indices": map[string]any{"count": 1, "docs": map[string]any{"count": 1000}, "store": map[string]any{"size_in_bytes": 4096}}})
+	})
+	nodeStats := map[string]any{"nodes": map[string]any{"n1": map[string]any{"jvm": map[string]any{"mem": map[string]any{"heap_used_percent": 45}}, "fs": map[string]any{"total": map[string]any{"total_in_bytes": 1000, "available_in_bytes": 500}}, "thread_pool": map[string]any{}}}}
+	mux.HandleFunc("/_nodes/stats/jvm,fs,process,thread_pool", func(w http.ResponseWriter, _ *http.Request) { _ = json.NewEncoder(w).Encode(nodeStats) })
+	mux.HandleFunc("/_cat/indices", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode([]map[string]any{{"index": "logs", "status": "open", "pri": "2", "rep": "1", "docs.count": "1000", "docs.deleted": "10", "pri.store.size": "4194304"}})
+	})
+	upstream := httptest.NewServer(mux)
+	defer upstream.Close()
+	store, err := sqlite.Open(filepath.Join(t.TempDir(), "inspection.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	cluster, err := store.SaveCluster(domain.Cluster{Name: "inspection-test", Endpoint: upstream.URL, AuthType: "none", Engine: "elasticsearch"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := New(store, store, nil).Run(context.Background(), cluster.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checks, ok := result["checks"].([]baselineCheck)
+	if !ok || len(checks) != 7 {
+		t.Fatalf("expected seven persisted check results, got %#v", result["checks"])
+	}
+	if result["duration_ms"].(int64) < 0 {
+		t.Fatalf("invalid inspection duration: %#v", result["duration_ms"])
+	}
+	sources := result["data_sources"].([]string)
+	if len(sources) != 5 {
+		t.Fatalf("expected five live data sources, got %#v", sources)
+	}
+	history, err := store.ListInspections(cluster.ID)
+	if err != nil || len(history) != 1 {
+		t.Fatalf("inspection history not saved: %v, %v", history, err)
+	}
+	var persisted map[string]any
+	if err := json.Unmarshal(history[0].Findings, &persisted); err != nil {
+		t.Fatal(err)
+	}
+	if len(persisted["checks"].([]any)) != 7 {
+		t.Fatalf("check coverage missing from history: %#v", persisted)
 	}
 }

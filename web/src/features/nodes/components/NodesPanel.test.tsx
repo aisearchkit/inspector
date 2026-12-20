@@ -52,8 +52,7 @@ describe('NodesPanel dense inventory', () => {
     expect(firstNode()).toContain('node-000');
     fireEvent.click(within(table).getByRole('button', { name: /Runtime/ }));
     await waitFor(() => expect(firstNode()).toContain('node-099'));
-    fireEvent.click(screen.getByRole('button', { name: 'Sort by' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Node name' }));
+    fireEvent.click(within(table).getByRole('button', { name: /Node name/ }));
     await waitFor(() => expect(firstNode()).toContain('node-000'));
   });
 });

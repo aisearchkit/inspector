@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Globe, Info, Palette, PanelsTopLeft, Save } from 'lucide-react';
+import { Globe, Info, Palette, PanelsTopLeft, Save, Settings2 } from 'lucide-react';
 import { toast } from '@/components/ui/toast';
 import { api } from '@/services/api';
 import { useSettingsStore } from '@/shared/store/settings';
@@ -82,7 +82,7 @@ export function SettingsPanel() {
           <div className="border-t pt-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{t('Diagnostic alert webhook')}</h3><p className="mt-1 text-sm text-muted-foreground">{t('Receive firing and recovery notifications. Delivery is asynchronous with bounded retries.')}</p></div><span className={`rounded-full px-2 py-1 text-xs ${webhookConfigured?'bg-emerald-500/10 text-emerald-600':'bg-muted text-muted-foreground'}`}>{webhookConfigured?t('Configured'):t('Not configured')}</span></div>
             <div className="mb-3 rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-sm"><strong>{t('Encryption key required')}</strong><p className="mt-1 text-muted-foreground">{t('Set a random 32-byte-or-longer INSPECTOR_WEBHOOK_ENCRYPTION_KEY on the server before saving. Keep the key stable across restarts and backups; changing it makes the saved webhook URL unreadable.')}</p><p className="mt-1 text-muted-foreground">{t('Only public HTTPS hosts on port 443 are accepted. Private, loopback and link-local DNS results are blocked.')}</p></div>
-            <form onSubmit={saveWebhook} className="space-y-3"><div><label className={fieldClass} htmlFor="diagnostic-webhook-url">{t('Webhook URL')}</label><PasswordInput id="diagnostic-webhook-url" value={webhookURL} onChange={event=>setWebhookURL(event.target.value)} placeholder={webhookConfigured?t('Saved URL is hidden — enter a new URL to replace it'):'https://hooks.example.com/...'} autoComplete="new-password" showLabel={t('Show password')} hideLabel={t('Hide password')}/><p className="mt-1 text-xs text-muted-foreground">{t('The full URL is never returned by the API or written to application logs. Leave empty and save to clear the configuration.')}</p></div><div className="settings-form-actions"><Button type="button" variant="outline" disabled={!webhookURL} onClick={()=>setWebhookURL('')}>{t('Clear')}</Button><Button type="submit" disabled={webhookSaving}>{webhookSaving?t('Saving…'):t('Save')}</Button><Button type="button" variant="outline" disabled={!webhookConfigured||webhookTesting} onClick={testWebhook}>{webhookTesting?t('Sending…'):t('Send test notification')}</Button></div></form>
+            <form onSubmit={saveWebhook} className="space-y-3"><div><label className={fieldClass} htmlFor="diagnostic-webhook-url">{t('Webhook URL')}</label><PasswordInput id="diagnostic-webhook-url" value={webhookURL} onChange={event=>setWebhookURL(event.target.value)} placeholder={webhookConfigured?t('Saved URL is hidden — enter a new URL to replace it'):'https://hooks.example.com/...'} autoComplete="new-password" showLabel={t('Show password')} hideLabel={t('Hide password')}/><p className="mt-1 text-xs text-muted-foreground">{t('The full URL is never returned by the API or written to application logs. Leave empty and save to clear the configuration.')}</p></div><div className="settings-form-actions webhook-form-actions"><Button type="button" variant="outline" disabled={!webhookConfigured||webhookTesting} onClick={testWebhook}>{webhookTesting?t('Sending…'):t('Send test notification')}</Button><span className="settings-action-spacer"/><Button type="button" variant="outline" disabled={!webhookURL} onClick={()=>setWebhookURL('')}>{t('Clear')}</Button><Button type="submit" disabled={webhookSaving}>{webhookSaving?t('Saving…'):t('Save')}</Button></div></form>
           </div>
         </CardContent>
       </Card>}
@@ -100,10 +100,13 @@ export function SettingsPanel() {
         <CardContent><p className="text-sm text-muted-foreground">{t('Preferences are stored in this browser. Network proxy settings are stored in the local Inspect database and apply to all users of this server instance.')}</p></CardContent>
       </Card>}
     </section>
-    <nav className="settings-tabs" role="tablist" aria-orientation="vertical" aria-label={t('Settings sections')}>
-      <span className="settings-nav-caption">{t('PREFERENCES')}</span>
-      {tabs.map(({id,label,icon:Icon}) => <button key={id} id={`settings-tab-${id}`} type="button" role="tab" aria-selected={activeTab===id} aria-controls={`settings-panel-${id}`} className="settings-tab" onClick={()=>setActiveTab(id)}><Icon size={16}/><span>{label}</span><span className="settings-tab-indicator"/></button>)}
-    </nav>
+    <details className="settings-floating-menu">
+      <summary aria-label={t('Settings sections')} title={t('Settings sections')}><Settings2 size={16}/><span>{t(tabs.find(tab=>tab.id===activeTab)?.label || 'Network')}</span></summary>
+      <nav className="settings-tabs" role="tablist" aria-orientation="vertical" aria-label={t('Settings sections')}>
+        <span className="settings-nav-caption">{t('PREFERENCES')}</span>
+        {tabs.map(({id,label,icon:Icon}) => <button key={id} id={`settings-tab-${id}`} type="button" role="tab" aria-selected={activeTab===id} aria-controls={`settings-panel-${id}`} className="settings-tab" onClick={()=>{setActiveTab(id);const menu=document.querySelector('.settings-floating-menu');menu?.removeAttribute('open');}}><Icon size={16}/><span>{label}</span><span className="settings-tab-indicator"/></button>)}
+      </nav>
+    </details>
     </div>
   </div>;
 }
