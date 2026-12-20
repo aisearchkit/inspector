@@ -396,6 +396,9 @@ test('large index treemap stays responsive, uses distinct colors and inherits da
   await expect(profiler).toBeVisible();
   await expect(profiler).toHaveClass(/theme-dark/);
   await expect.poll(() => profiler.evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgb(17, 27, 43)');
+  // Wait for the entrance animation to finish before asserting final geometry.
+  // The initial translateX(24px) is intentional motion, not a persistent layout offset.
+  await expect(profiler).toHaveCSS('transform', 'none');
   const drawerBox = await profiler.boundingBox();
   expect(drawerBox).not.toBeNull();
   const viewportWidth = await page.evaluate(() => window.innerWidth);
@@ -405,6 +408,23 @@ test('large index treemap stays responsive, uses distinct colors and inherits da
   await expect(profiler.locator('details').filter({ hasText: /Index settings/i })).toHaveAttribute('open', '');
   await page.getByRole('button', { name: /Close/i }).click();
   await expect(profiler).toHaveCount(0);
+
+  // The profiler should become a full-width sheet on narrow screens and honor reduced motion.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await map.focus();
+  await map.press('Enter');
+  await expect(profiler).toBeVisible();
+  await expect(profiler).toHaveCSS('transform', 'none');
+  const mobileDrawerBox = await profiler.boundingBox();
+  expect(mobileDrawerBox).not.toBeNull();
+  expect(Math.abs(mobileDrawerBox!.x)).toBeLessThan(1);
+  expect(Math.abs(mobileDrawerBox!.width - 390)).toBeLessThan(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole('button', { name: /Close/i }).click();
+  await expect(profiler).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const backToTop = page.getByRole('button', { name: /Back to top/i });

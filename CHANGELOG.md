@@ -2,6 +2,15 @@
 
 All notable changes to Inspect are documented here. This repository begins its public release history at v0.1.0.
 
+## [0.1.1] - 2026-12-20
+
+### Fixed
+- Stabilized the index storage profiler browser acceptance check by measuring drawer geometry after its entrance animation completes.
+
+### Quality
+- Extended browser acceptance to verify the profiler drawer at a 390 px viewport and with reduced-motion enabled.
+- Re-ran the complete UI, frontend, backend and production-build validation suite successfully.
+
 ## [0.1.0] - 2026-12-19
 
 ### Added
