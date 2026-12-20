@@ -40,6 +40,14 @@ describe('DataGrid',()=>{
     fireEvent.click(screen.getByRole('checkbox',{name:'Score'}));
     expect(screen.getAllByRole('columnheader')).toHaveLength(1);
   });
+  it('filters categorical columns from the header filter control', () => {
+    const filterColumns: DataGridColumn<Row>[] = [columns[0], { ...columns[1], filterValue: row => row.score > 10 ? 'high' : 'low', filterOptions: [{ value: 'high', label: 'High' }, { value: 'low', label: 'Low' }] }];
+    renderGrid({ columns: filterColumns });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter score' }), { target: { value: 'high' } });
+    expect(screen.getAllByRole('row')).toHaveLength(11);
+    expect(screen.getByText('node-01')).toBeTruthy();
+    expect(screen.queryByText('node-20')).toBeNull();
+  });
   it('uses an icon-only settings control for column visibility', () => {
     renderGrid();
     const trigger = screen.getByRole('button', { name: 'Columns' });

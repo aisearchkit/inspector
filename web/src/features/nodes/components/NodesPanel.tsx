@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Cpu, HardDrive, MemoryStick, RefreshCw, Search, Server, ArrowUpDown } from 'lucide-react';
+import { Cpu, HardDrive, MemoryStick, RefreshCw, Search, Server, ArrowUpDown, Filter } from 'lucide-react';
 import { api, type ClusterNode } from '@/services/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,12 +32,13 @@ export function NodesPanel({ clusterId }: { clusterId:number }) {
   const { t } = useTranslation('features');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortKey>('heap_percent');
+  const [roleFilter, setRoleFilter] = useState('all');
   const [descending, setDescending] = useState(true);
   const nodesQuery = useQuery({ queryKey:['cluster',clusterId,'nodes'], queryFn:({signal})=>api.nodes(clusterId,signal), enabled:!!clusterId });
   const nodes = nodesQuery.data ?? [];
   const filtered = useMemo(() => {
     const needle=query.trim().toLocaleLowerCase();
-    const matches = needle ? nodes.filter(node => [node.name,node.id,...node.roles].join(' ').toLocaleLowerCase().includes(needle)) : nodes;
+    const matches = nodes.filter(node => (!needle || [node.name,node.id,...node.roles].join(' ').toLocaleLowerCase().includes(needle)) && (roleFilter === 'all' || (roleFilter === 'unknown' ? !node.roles?.length : node.roles?.includes(roleFilter))));
     return [...matches].sort((a,b) => {
       const av=a[sort], bv=b[sort];
       const isMissing = (value: unknown) => value == null || (typeof value === 'number' && (!Number.isFinite(value) || (sort === 'uptime_millis' ? value <= 0 : ['heap_percent','cpu_percent','disk_percent'].includes(sort) && value < 0)));
@@ -47,10 +48,11 @@ export function NodesPanel({ clusterId }: { clusterId:number }) {
       const result = typeof av === 'string' ? av.localeCompare(String(bv),undefined,{numeric:true,sensitivity:'base'}) : Number(av)-Number(bv);
       return (result === 0 ? a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'}) : (descending ? -result : result));
     });
-  },[nodes,query,sort,descending]);
+  },[nodes,query,sort,descending,roleFilter]);
   const refresh = async () => { try { await nodesQuery.refetch(); } catch (error) { toast.error(error instanceof Error ? error.message : t('Could not refresh node inventory')); } };
   const rejected = nodes.reduce((sum,node)=>sum+(node.thread_pool_rejected||0),0);
   const dataNodes = nodes.filter(node=>node.roles?.includes('data')).length;
+  const roleOptions = [...new Set(nodes.flatMap(node=>node.roles||[]))].sort().map(role=>({value:role,label:role}));
   const sortLabel: Record<SortKey,string> = {name:t('Node name'),heap_percent:t('JVM heap'),cpu_percent:t('CPU'),disk_percent:t('Disk'),uptime_millis:t('Runtime'),thread_pool_queue:t('Thread pool queue'),thread_pool_rejected:t('Rejected tasks')};
   const changeSort = (key:SortKey) => { if(sort===key) setDescending(value=>!value); else {setSort(key);setDescending(key!=='name');} };
   return <section className="nodes-page">
@@ -58,7 +60,7 @@ export function NodesPanel({ clusterId }: { clusterId:number }) {
     {nodesQuery.isLoading ? <div className="nodes-empty">{t('Loading node inventory…')}</div> : nodesQuery.isError ? <div role="alert" className="nodes-empty">{t('Could not load node inventory.')} <Button size="sm" variant="outline" onClick={refresh}>{t('Retry')}</Button></div> : <>
       <div className="nodes-overview-grid"><article><span>{t('Total nodes')}</span><strong>{formatNumber(nodes.length)}</strong></article><article><span>{t('Data nodes')}</span><strong>{formatNumber(dataNodes)}</strong></article><article><span>{t('Thread pool queue')}</span><strong>{formatNumber(nodes.reduce((sum,node)=>sum+(node.thread_pool_queue||0),0))}</strong></article><article><span>{t('Rejected tasks')}</span><strong className={rejected?'text-amber-600':''}>{formatNumber(rejected)}</strong></article></div>
       <section className="nodes-table-panel"><div className="nodes-table-heading"><div><strong>{t('Node inventory')}</strong><span>{formatNumber(filtered.length)} / {formatNumber(nodes.length)} {t('nodes')}</span></div><div className="nodes-sort-controls"><span>{t('Sort by')}</span><SelectField aria-label={t('Sort by')} className="nodes-sort-select" value={sort} onValueChange={value=>{setSort(value as SortKey);setDescending(value!=='name');}} options={SORTS.map(key=>({value:key,label:sortLabel[key]}))}/><button type="button" className="nodes-sort-direction" onClick={()=>setDescending(value=>!value)} aria-label={descending?t('Descending'):t('Ascending')}><ArrowUpDown size={14}/>{descending?t('Descending'):t('Ascending')}</button></div></div>
-      {filtered.length ? <div className="nodes-table-scroll" role="region" aria-label={t('Scrollable node inventory')} tabIndex={0}><table className="nodes-table" aria-label={t('Node inventory')}><thead><tr>{(['name','heap_percent','cpu_percent','disk_percent','uptime_millis','thread_pool_queue','thread_pool_rejected'] as SortKey[]).map(key=><th key={key} aria-sort={sort===key?(descending?'descending':'ascending'):'none'}><button type="button" onClick={()=>changeSort(key)}>{sortLabel[key]}{sort===key?<span>{descending?' ↓':' ↑'}</span>:null}</button></th>)}<th>{t('Roles')}</th><th>{t('Node ID')}</th></tr></thead><tbody>{filtered.map((node:ClusterNode)=><tr key={node.id}><td><span className="nodes-table-name"><i/>{node.name}</span></td><td><Pressure value={node.heap_percent}/></td><td><Pressure value={node.cpu_percent}/></td><td><Pressure value={node.disk_percent}/></td><td className="nodes-table-number">{formatUptime(node.uptime_millis,t)}</td><td className="nodes-table-number">{formatNumber(node.thread_pool_queue||0)}</td><td className={`nodes-table-number ${node.thread_pool_rejected?'is-rejected':''}`}>{formatNumber(node.thread_pool_rejected||0)}</td><td><div className="nodes-table-roles">{(node.roles?.length?node.roles:[t('legacy / unknown')]).map(role=><span key={role}>{role}</span>)}</div></td><td className="nodes-table-id" title={node.id}>{node.id}</td></tr>)}</tbody></table></div> : <div className="nodes-empty">{nodes.length?t('No nodes match the current filter'):t('No nodes reported by this cluster')}</div>}
+      {filtered.length ? <div className="nodes-table-scroll" role="region" aria-label={t('Scrollable node inventory')} tabIndex={0}><table className="nodes-table" aria-label={t('Node inventory')}><thead><tr>{(['name','heap_percent','cpu_percent','disk_percent','uptime_millis','thread_pool_queue','thread_pool_rejected'] as SortKey[]).map(key=><th key={key} aria-sort={sort===key?(descending?'descending':'ascending'):'none'}><button type="button" onClick={()=>changeSort(key)}>{sortLabel[key]}{sort===key?<span>{descending?' ↓':' ↑'}</span>:null}</button></th>)}<th><span className="inline-flex items-center gap-1">{t('Roles')}<details className="ui-data-grid-filter-menu"><summary aria-label={t('Filter by role')} title={t('Filter by role')} data-active={roleFilter!=='all'}><Filter size={12}/></summary><div className="ui-data-grid-filter-popover"><span>{t('Filter by role')}</span><SelectField aria-label={t('Filter by role')} className="min-w-32" value={roleFilter} onValueChange={setRoleFilter} options={[{value:'all',label:t('All roles')},{value:'unknown',label:t('legacy / unknown')},...roleOptions]}/></div></details></span></th><th>{t('Node ID')}</th></tr></thead><tbody>{filtered.map((node:ClusterNode)=><tr key={node.id}><td><span className="nodes-table-name"><i/>{node.name}</span></td><td><Pressure value={node.heap_percent}/></td><td><Pressure value={node.cpu_percent}/></td><td><Pressure value={node.disk_percent}/></td><td className="nodes-table-number">{formatUptime(node.uptime_millis,t)}</td><td className="nodes-table-number">{formatNumber(node.thread_pool_queue||0)}</td><td className={`nodes-table-number ${node.thread_pool_rejected?'is-rejected':''}`}>{formatNumber(node.thread_pool_rejected||0)}</td><td><div className="nodes-table-roles">{(node.roles?.length?node.roles:[t('legacy / unknown')]).map(role=><span key={role}>{role}</span>)}</div></td><td className="nodes-table-id" title={node.id}>{node.id}</td></tr>)}</tbody></table></div> : <div className="nodes-empty">{nodes.length?t('No nodes match the current filter'):t('No nodes reported by this cluster')}</div>}
       </section>
     </>}
   </section>;

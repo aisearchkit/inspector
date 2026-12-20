@@ -29,7 +29,7 @@ Do not list internal refactors as user-visible features unless they change behav
 8. Verify attestations with GitHub CLI, for example:
 
 ```bash
-VERSION=0.1.1
+VERSION=0.1.2
 gh attestation verify "inspect_${VERSION}_linux_amd64.tar.gz" \
   --repo aisearchkit/inspector
 ```
@@ -38,6 +38,6 @@ For an SPDX SBOM attestation, include `--predicate-type https://spdx.dev/Documen
 
 ## Release artifacts
 
-The current workflow targets Linux amd64/arm64, macOS amd64/arm64 and Windows amd64. Archives include the single executable, README, LICENSE, NOTICE, CHANGELOG and the matching release-readiness document when one exists.
+The current workflow targets Linux amd64/arm64, macOS amd64/arm64 and Windows amd64. Archives contain only the single executable and LICENSE. The frontend is embedded in the executable; documentation, source files and separately compiled web assets are not shipped.
 
 The workflow generates SHA-256 checksums and an SPDX JSON source SBOM. GitHub artifact attestations provide build provenance and SBOM attestations for release archives. Attestations complement checksums: checksums detect corruption, while attestations help verify build origin and associated supply-chain metadata.

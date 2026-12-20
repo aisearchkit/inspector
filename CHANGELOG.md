@@ -2,6 +2,20 @@
 
 All notable changes to Inspect are documented here. This repository begins its public release history at v0.1.0.
 
+## [0.1.2] - 2026-12-20
+
+### Fixed
+- Vertically align table headers and keep header/body geometry consistent while resizing columns.
+- Add reusable categorical column filters and improve node-role filtering for performance investigations.
+- Align shard analyzer refresh and column controls; add sortable shard columns.
+- Improve index storage treemap navigation with a full-layout overview and separate closed-index/system-index visibility controls.
+- Simplify DevTools request execution, combine formatting and cURL actions into a compact tools menu, and reclaim response/editor space.
+- Prevent DevTools history and fullscreen layouts from clipping request content.
+
+### Quality
+- Add regression coverage for categorical table filtering and node-role filtering.
+- Re-run frontend, browser, UI quality and backend validation for the patch release.
+
 ## [0.1.1] - 2026-12-20
 
 ### Fixed

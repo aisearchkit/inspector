@@ -190,12 +190,7 @@ jobs:
             -trimpath \
             -ldflags "-s -w -X main.version=${REF_NAME} -X github.com/aisearchkit/inspector/internal/httpapi.Version=${VERSION}" \
             -o "dist/${NAME}/inspect${EXT}" .
-          cp README.md "dist/${NAME}/README.md"
-          cp LICENSE NOTICE "dist/${NAME}/"
-          if [[ -f "docs/release-readiness-${VERSION}.md" ]]; then
-            cp "docs/release-readiness-${VERSION}.md" "dist/${NAME}/RELEASE-READINESS.md"
-          fi
-          cp CHANGELOG.md "dist/${NAME}/CHANGELOG.md"
+          cp LICENSE "dist/${NAME}/"
           if [[ "$GOOS" == "windows" ]]; then
             (cd dist && zip -qr "${NAME}.zip" "${NAME}")
             unzip -t "dist/${NAME}.zip"

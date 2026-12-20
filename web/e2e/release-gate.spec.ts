@@ -185,6 +185,7 @@ test('DevTools uses a Kibana-style editor with REST and request-body completion'
   await expect(editor).toHaveClass(/vs-dark/);
   await expect(page.getByRole('button', { name: /Run request/i })).toBeVisible();
   await expect(page.locator('.devtools-request-actions')).toBeVisible();
+  await page.locator('.devtools-request-menu > summary').click();
   await expect(page.getByRole('button', { name: /Format JSON/i })).toBeVisible();
   await expect(page.getByRole('button', { name: /Copy as cURL/i })).toBeVisible();
   await expect(page.getByRole('button', { name: /Fullscreen/i })).toBeVisible();
@@ -203,7 +204,7 @@ test('DevTools uses a Kibana-style editor with REST and request-body completion'
   expect(editorAssets.length).toBeGreaterThan(0);
   expect(await page.evaluate(urls => urls.every(url => new URL(url).origin === window.location.origin), editorAssets)).toBe(true);
 
-  await editor.click({ position: { x: 50, y: 20 } });
+  await editor.click({ position: { x: 100, y: 20 } });
   await page.keyboard.press('Control+A');
   await page.keyboard.type('GET /_cat');
   await page.keyboard.press('Control+Space');
@@ -211,14 +212,14 @@ test('DevTools uses a Kibana-style editor with REST and request-body completion'
   await expect(page.getByText('/_cat/indices', { exact: true }).first()).toBeVisible();
 
   await page.keyboard.press('Escape');
-  await editor.click({ position: { x: 50, y: 20 } });
+  await editor.click({ position: { x: 100, y: 20 } });
   await page.keyboard.press('Control+A');
   await page.keyboard.type('GET /logs');
   await page.keyboard.press('Control+Space');
   await expect(page.getByText('logs-2026.12', { exact: true }).first()).toBeVisible({ timeout: 10000 });
 
   await page.keyboard.press('Escape');
-  await editor.click({ position: { x: 50, y: 20 } });
+  await editor.click({ position: { x: 100, y: 20 } });
   await page.keyboard.press('Control+A');
   await page.keyboard.type('POST /_search');
   await page.keyboard.press('Escape');
@@ -234,7 +235,7 @@ test('DevTools uses a Kibana-style editor with REST and request-body completion'
   await expect(page.getByRole('listbox', { name: 'Suggest' })).toBeVisible({ timeout: 10000 });
 
   await page.keyboard.press('Escape');
-  await editor.click({ position: { x: 50, y: 20 } });
+  await editor.click({ position: { x: 100, y: 20 } });
   await page.keyboard.press('Control+A');
   await page.keyboard.type('POST /_search');
   await page.keyboard.press('Escape');
@@ -244,7 +245,7 @@ test('DevTools uses a Kibana-style editor with REST and request-body completion'
   await page.keyboard.press('Control+I');
   await expect(page.locator('.view-lines')).toContainText('\"size\": 10');
 
-  await editor.click({ position: { x: 50, y: 20 } });
+  await editor.click({ position: { x: 100, y: 20 } });
   await page.keyboard.press('Control+A');
   await page.keyboard.type('GET /_cluster/health');
   await page.keyboard.press('Escape');

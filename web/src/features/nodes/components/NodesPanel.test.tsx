@@ -27,6 +27,19 @@ describe('NodesPanel dense inventory', () => {
     expect(within(table).getAllByText('—').length).toBeGreaterThanOrEqual(3);
   });
 
+  it('filters nodes by an exact Elasticsearch role', async () => {
+    const nodes = [makeNode('data-node', 50, 60_000), { ...makeNode('master-node', 20, 60_000), roles: ['master'] }];
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(nodes), { status: 200 })));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = render(<QueryClientProvider client={client}><NodesPanel clusterId={3}/></QueryClientProvider>);
+    const table = await screen.findByRole('table', { name: 'Node inventory' });
+    fireEvent.click(container.querySelector('.nodes-table th details > summary')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by role' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'data' }));
+    await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(2));
+    expect(container.querySelector('.nodes-table tbody')?.textContent).toContain('data-node');
+    expect(container.querySelector('.nodes-table tbody')?.textContent).not.toContain('master-node');
+  });
   it('renders 100 nodes as a sortable table and sorts by heap and runtime', async () => {
     const nodes = Array.from({ length: 100 }, (_, index) => makeNode(`node-${String(index).padStart(3, '0')}`, 100 - index, (index + 1) * 60_000));
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(nodes), { status: 200 })));

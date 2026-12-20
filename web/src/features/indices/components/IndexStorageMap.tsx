@@ -30,16 +30,18 @@ export function IndexStorageMap({ clusterId, indices }: { clusterId: number; ind
   const [query, setQuery] = useState('');
   const [health, setHealth] = useState('all');
   const [showClosed, setShowClosed] = useState(false);
+  const [showSystem, setShowSystem] = useState(false);
   const [selected, setSelected] = useState<string>();
   const [focusedTile, setFocusedTile] = useState(0);
   const [focusedRange, setFocusedRange] = useState<{min:number;max:number;label:string} | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const filtered = useMemo(() => indices.filter(index =>
-    (showClosed || !isClosed(index)) && index.name.toLowerCase().includes(query.trim().toLowerCase()) &&
+    (showClosed || !isClosed(index)) && (showSystem || !index.name.startsWith('.')) && index.name.toLowerCase().includes(query.trim().toLowerCase()) &&
     (health === 'all' || (index.health || 'red').toLowerCase() === health)
-  ), [indices, query, health, showClosed]);
+  ), [indices, query, health, showClosed, showSystem]);
   const visibleIndices = useMemo(() => focusedRange ? filtered.filter(index => { const bytes = Math.max(0, Number(index[metric]) || 0); return bytes >= focusedRange.min && bytes <= focusedRange.max; }) : filtered, [filtered, focusedRange, metric]);
   const rectangles = useMemo(() => layoutIndexTreemap(visibleIndices, metric), [visibleIndices, metric]);
+  const overviewRectangles = useMemo(() => layoutIndexTreemap(filtered, metric, 240, 135), [filtered, metric]);
   const total = useMemo(() => rectangles.reduce((sum, rect) => sum + rect.bytes, 0), [rectangles]);
   const selectedIndex = indices.find(index => index.name === selected);
   useEffect(() => { if (!selected) return; const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setSelected(undefined); }; window.addEventListener('keydown', onKeyDown); return () => window.removeEventListener('keydown', onKeyDown); }, [selected]);
@@ -150,7 +152,7 @@ export function IndexStorageMap({ clusterId, indices }: { clusterId: number; ind
           <input id="storage-search" className="h-8 w-44 rounded-md border bg-background px-3 text-sm" placeholder={t("Search indices")} value={query} onChange={event => setQuery(event.target.value)} />
           <label className="sr-only" htmlFor="storage-health">{t("Health filter")}</label>
           <SelectField id="storage-health" className="h-8 min-w-32" value={health} onValueChange={setHealth} options={[{value:"all",label:t("All health")},{value:"green",label:t("Green")},{value:"yellow",label:t("Yellow")},{value:"red",label:t("Red")}]} />
-          <Switch checked={showClosed} onCheckedChange={setShowClosed} label={t("Show closed")}/>
+          <Switch checked={showClosed} onCheckedChange={setShowClosed} label={t("Show closed")}/><Switch checked={showSystem} onCheckedChange={setShowSystem} label={t("Show system indices")}/>
         </div>
       </header>
       <div className="storage-map-legend mb-3 flex flex-wrap items-center gap-4 text-xs"><span><i className="storage-map-palette"/>{t("Each color represents an index")}</span><span className="ml-auto text-muted-foreground">{t("Visible total:")} {formatBytes(total)}</span></div>
@@ -160,6 +162,7 @@ export function IndexStorageMap({ clusterId, indices }: { clusterId: number; ind
           aria-label={`${t("Index storage proportional map")}${rectangles[focusedTile] ? ` · ${rectangles[focusedTile].index.name}` : ''}. ${t("Use arrow keys to move between indices and Enter to inspect.")}`}
           onClick={event => { const hit = hitTest(event); if (hit >= 0) { setFocusedTile(hit); selectTile(hit); } }}
           onKeyDown={event => { if (!rectangles.length) return; if (event.key === 'ArrowRight' || event.key === 'ArrowDown') { event.preventDefault(); setFocusedTile(value => (value + 1) % rectangles.length); } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') { event.preventDefault(); setFocusedTile(value => (value - 1 + rectangles.length) % rectangles.length); } else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectTile(focusedTile); } }} />
+        {focusedRange && <button type="button" className="storage-map-overview" onClick={()=>{setFocusedRange(null);setFocusedTile(0);}} aria-label={t("Return to full layout")}><span>{t("Full layout")}</span><svg viewBox="0 0 240 135" role="img" aria-label={t("Full index layout overview")}>{overviewRectangles.map(rect=><rect key={rect.index.name} x={rect.x} y={rect.y} width={Math.max(.5,rect.width)} height={Math.max(.5,rect.height)} fill={tileColor(rect.index.name)} stroke="rgba(255,255,255,.7)" strokeWidth="1"/>)}<rect x="1" y="1" width="238" height="133" fill="none" stroke="white" strokeWidth="2"/></svg><small>{t("Click to return to all indices")}</small></button>}
       </div> : <div className="flex min-h-40 items-center justify-center text-sm text-muted-foreground">{filtered.length ? t("No indices with measurable storage") : t("No indices match the current filters")}</div>}
       <footer className="storage-map-footer mt-3 flex flex-wrap gap-3 text-xs text-muted-foreground"><span>{t("Area is proportional to")} {metric === 'store_bytes' ? t("total store bytes") : t("primary store bytes")} {t("across the currently visible indices.")}</span><span>{focusedRange ? t("Select a tile to inspect its index.") : t("Select a small tile to re-layout indices of a similar size.")}</span></footer>
     </section>
