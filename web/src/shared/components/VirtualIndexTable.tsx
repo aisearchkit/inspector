@@ -13,6 +13,7 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ChevronDown, ChevronUp, ChevronsUpDown } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { SelectField } from '@/components/ui/select';
 import { formatBytes, formatNumber } from '@/shared/lib/format';
 import type { IndexInfo } from '@/services/api';
 import { Popover, PopoverContent } from '@/components/ui/popover';
@@ -55,8 +56,9 @@ export function VirtualIndexTable({ data, onSelect, height = 620, compact = fals
   const parentRef = React.useRef<HTMLDivElement>(null);
   const filtered = React.useMemo(() => {
     const query = deferredFilter.trim().toLocaleLowerCase();
-    return query ? data.filter(item => item.name.toLocaleLowerCase().includes(query)) : data;
-  }, [data, deferredFilter]);
+    const health = gridState.filters['health.eq'] || '';
+    return data.filter(item => (!query || item.name.toLocaleLowerCase().includes(query)) && (!health || String(item.health || 'unknown').toLowerCase() === health));
+  }, [data, deferredFilter, gridState.filters]);
   const sortedData = React.useMemo(() => {
     const key = safeSorting.id; const direction = safeSorting.direction === 'desc' ? -1 : 1;
     const healthRank: Record<string,number> = { green:0, yellow:1, red:2, unknown:3 };
@@ -80,6 +82,7 @@ export function VirtualIndexTable({ data, onSelect, height = 620, compact = fals
   return <section className="virtual-index-table" aria-label={t('Index table')}>
     <div className="virtual-index-toolbar">
       <Input aria-label={t('Filter indices')} placeholder={t('Filter indices…')} value={gridState.globalFilter} onChange={event => { setGridState({ globalFilter: event.target.value, pageIndex: 0 }); virtualizer.scrollToOffset(0); }} />
+      <SelectField aria-label={t('Filter health')} className="virtual-index-health-filter" value={gridState.filters['health.eq'] || ''} onValueChange={value => setGridState({filters:{...gridState.filters, ...(value ? {'health.eq':value} : {}) , ...(value ? {} : Object.fromEntries(Object.entries(gridState.filters).filter(([key])=>key!=='health.eq')))},pageIndex:0})} options={[{value:'',label:t('All health')},{value:'green',label:t('Green')},{value:'yellow',label:t('Yellow')},{value:'red',label:t('Red')},{value:'unknown',label:t('Unknown')}]}/>
       <span className="virtual-index-count" aria-live="polite">{formatNumber(filtered.length)} {t('indices')}</span>
       <Popover.Root><Popover.Trigger render={<Button type="button" variant="outline" size="sm"/>}>{t('Columns')}</Popover.Trigger><PopoverContent aria-label={t('Visible columns')} align="end" className="min-w-48"><div className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('Visible columns')}</div>{table.getAllLeafColumns().map(column => <div className="ui-popover-check" key={column.id}><input type="checkbox" checked={column.getIsVisible()} onChange={column.getToggleVisibilityHandler()}/><span className="flex-1">{String(column.columnDef.header)}</span><button type="button" aria-label={`Move ${column.id} left`} onClick={()=>table.setColumnOrder(current=>{const next=[...current];const order=next.length?next:table.getAllLeafColumns().map(item=>item.id);const index=order.indexOf(column.id);if(index>0)[order[index-1],order[index]]=[order[index],order[index-1]];return order;})}>←</button><button type="button" aria-label={`Move ${column.id} right`} onClick={()=>table.setColumnOrder(current=>{const order=current.length?[...current]:table.getAllLeafColumns().map(item=>item.id);const index=order.indexOf(column.id);if(index>=0&&index<order.length-1)[order[index+1],order[index]]=[order[index],order[index+1]];return order;})}>→</button></div>)}</PopoverContent></Popover.Root>
     </div>

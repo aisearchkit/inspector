@@ -141,24 +141,27 @@ test('cluster connection, health states, indices, mapping, shards and recovery',
 
   await page.getByRole('button', { name: /Shard Analyzer/i }).click();
   await expect(page.getByText(/UNASSIGNED|未分配/i).first()).toBeVisible({ timeout: 10000 });
-  const shardFilter = page.getByLabel('Filter shards');
   const shardControls = page.locator('.shard-analyzer-controls');
-  const shardStateFilter = shardControls.getByRole('button', { name: 'Shard state' });
-  await expect(shardFilter).toBeVisible();
+  const shardIndexFilter = shardControls.getByRole('textbox', { name: 'Index' });
+  const shardNodeFilter = shardControls.getByRole('textbox', { name: 'Node' });
+  const shardStateFilter = shardControls.getByRole('button', { name: 'State' });
+  await expect(shardIndexFilter).toBeVisible();
+  await expect(shardNodeFilter).toBeVisible();
   await expect(shardStateFilter).toBeVisible();
-  const desktopFilterBox = await shardFilter.boundingBox();
+  const desktopIndexBox = await shardIndexFilter.boundingBox();
+  const desktopNodeBox = await shardNodeFilter.boundingBox();
   const desktopStateBox = await shardStateFilter.boundingBox();
-  expect(desktopFilterBox).not.toBeNull();
+  expect(desktopIndexBox).not.toBeNull();
+  expect(desktopNodeBox).not.toBeNull();
   expect(desktopStateBox).not.toBeNull();
-  expect(desktopFilterBox!.x + desktopFilterBox!.width).toBeLessThanOrEqual(desktopStateBox!.x + 1);
+  expect(desktopIndexBox!.x + desktopIndexBox!.width).toBeLessThanOrEqual(desktopNodeBox!.x + 1);
+  expect(desktopNodeBox!.x + desktopNodeBox!.width).toBeLessThanOrEqual(desktopStateBox!.x + 1);
   await page.setViewportSize({ width: 390, height: 844 });
-  const mobileFilterBox = await shardFilter.boundingBox();
-  const mobileStateBox = await shardStateFilter.boundingBox();
-  expect(mobileFilterBox).not.toBeNull();
-  expect(mobileStateBox).not.toBeNull();
-  expect(mobileFilterBox!.x + mobileFilterBox!.width).toBeLessThanOrEqual(390);
-  expect(mobileStateBox!.x + mobileStateBox!.width).toBeLessThanOrEqual(390);
-  expect(mobileStateBox!.y).toBeGreaterThanOrEqual(mobileFilterBox!.y + mobileFilterBox!.height - 1);
+  for (const control of [shardIndexFilter, shardNodeFilter, shardStateFilter]) {
+    const box = await control.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  }
   await page.setViewportSize({ width: 1920, height: 1000 });
   const wideFill = await page.locator('.virtual-shard-scroll').evaluate(element => ({ client: element.clientWidth, table: element.querySelector('table')!.getBoundingClientRect().width, first: element.querySelector('thead th')!.getBoundingClientRect().width }));
   expect(Math.abs(wideFill.client-wideFill.table)).toBeLessThanOrEqual(2);
@@ -370,17 +373,19 @@ test('cluster inspection stays responsive while a request is pending', async ({ 
   await expect(page.locator('.virtual-index-grid')).toBeVisible();
 });
 
-test('feature pages expose one scoped refresh and inspection search is clearable', async ({ page }) => {
+test('feature pages expose one scoped refresh and inspection filters live in column headers', async ({ page }) => {
   await connectMock(page);
   await page.getByRole('button', { name: /Inspections/i }).click();
   await expect(page.locator('.topbar-refresh')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^刷新$|^Refresh$/i })).toHaveCount(1);
-  const search = page.getByRole('textbox', { name: /Search/i });
-  await expect(search).toBeVisible();
-  await search.fill('no-match');
-  await expect(page.getByRole('button', { name: /Clear search/i })).toBeVisible();
-  await page.getByRole('button', { name: /Clear search/i }).click();
-  await expect(search).toHaveValue('');
+  await expect(page.getByRole('textbox', { name: /Search/i })).toHaveCount(0);
+  const startedFilter = page.locator('details.ui-data-grid-filter-menu > summary[aria-label="Filter started"]');
+  await startedFilter.click();
+  const filterInput = page.getByRole('textbox', { name: 'Filter started' });
+  await expect(filterInput).toBeVisible();
+  await filterInput.fill('no-match');
+  await expect(page.getByText(/No inspections yet/i)).toBeVisible();
+  await filterInput.fill('');
 
   await page.getByRole('button', { name: /Performance Analyzer/i }).click();
   await expect(page.locator('.topbar-refresh')).toHaveCount(0);
@@ -429,15 +434,14 @@ test('diagnostic rule configuration and node-selectable thread-pool hotspots', a
   await expect(nodePicker).toBeVisible();
   await nodePicker.click();
   await page.getByRole('option', { name: /mock-node-2/i }).click();
-  await expect(page.getByText('write', { exact: true })).toBeVisible();
   await expect(page.getByText('Thread-pool hotspots', { exact: true })).toBeVisible();
-  const poolFilter = page.getByRole('textbox', { name: 'Filter thread pools' });
+  const poolFilter = page.getByLabel('Filter thread pool types');
   await expect(poolFilter).toBeVisible();
-  await poolFilter.fill('write');
-  await expect(page.locator('.thread-pool-table tbody tr')).toHaveCount(1);
-  await poolFilter.fill('does-not-exist');
-  await expect(page.getByText('No thread pools match the filter')).toBeVisible();
-  await poolFilter.fill('');
+  await poolFilter.click();
+  const poolMenu = page.locator('.thread-pool-table details[open] .ui-data-grid-filter-popover');
+  await expect(poolMenu.getByText('write', { exact: true })).toBeVisible();
+  await expect(poolMenu.getByRole('checkbox', { name: 'write' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Filter thread pools' })).toHaveCount(0);
   const queueSort = page.locator('.thread-pool-table thead th').nth(1);
   await queueSort.getByRole('button').click();
   await expect(queueSort).toHaveAttribute('aria-sort', 'ascending');

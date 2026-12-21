@@ -33,5 +33,9 @@ describe('Console cURL export', () => {
     expect(safe).not.toContain('secret');
     expect(safe).not.toContain('hidden');
     expect(buildConsoleCurl({ method: 'GET', path: '/_cluster/health', body: '' })).not.toContain('--data-raw');
+    const withProxy = buildConsoleCurl({ method: 'GET', path: '/_cluster/health', body: '' }, 'https://es.example.test:9200', '', 'http://proxy-user:proxy-secret@proxy.example.test:7890?token=hidden');
+    expect(withProxy).toContain("--proxy 'http://proxy.example.test:7890'");
+    expect(withProxy).not.toContain('proxy-secret');
+    expect(withProxy).not.toContain('hidden');
   });
 });

@@ -73,6 +73,14 @@ describe('VirtualIndexTable', () => {
     expect(container.querySelector('thead th[aria-sort="ascending"]')).toBeTruthy();
   });
 
+  it('filters indices by health using the compact toolbar selector', async () => {
+    const { container } = render(<VirtualIndexTable data={makeIndices(20)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Filter health' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Yellow' }));
+    await waitFor(() => expect(container.querySelectorAll('tbody tr[data-index]')).toHaveLength(2));
+    expect(screen.getByText('2 indices')).toBeTruthy();
+  });
+
   it('renders health as a compact color dot with an accessible status label', async () => {
     const data = makeIndices(3).map((item, index) => ({ ...item, health: ['green', 'yellow', 'red'][index] }));
     const { container } = render(<VirtualIndexTable data={data} />);

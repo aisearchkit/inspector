@@ -34,8 +34,7 @@ describe('NodesPanel dense inventory', () => {
     const { container } = render(<QueryClientProvider client={client}><NodesPanel clusterId={3}/></QueryClientProvider>);
     const table = await screen.findByRole('table', { name: 'Node inventory' });
     fireEvent.click(container.querySelector('.nodes-table th details > summary')!);
-    fireEvent.click(screen.getByRole('button', { name: 'Filter by role' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'data' }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'data' }));
     await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(2));
     expect(container.querySelector('.nodes-table tbody')?.textContent).toContain('data-node');
     expect(container.querySelector('.nodes-table tbody')?.textContent).not.toContain('master-node');

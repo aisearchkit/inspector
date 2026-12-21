@@ -31,19 +31,23 @@ describe('DataGrid',()=>{
     expect(screen.getByText('Page 2 of 6')).toBeTruthy();
     expect(screen.getByText('node-21')).toBeTruthy();
   });
-  it('filters rows and toggles column visibility',()=>{
-    renderGrid({searchable:(row,query)=>row.name.includes(query)});
-    fireEvent.change(screen.getByRole('textbox',{name:'Search'}),{target:{value:'node-22'}});
+  it('keeps filtering in column headers and toggles column visibility',()=>{
+    const filterColumns: DataGridColumn<Row>[] = [{ ...columns[0], filterType:'text', filterValue:row=>row.name }, columns[1]];
+    renderGrid({ columns: filterColumns, searchable:(row,query)=>row.name.includes(query) });
+    expect(screen.queryByRole('textbox',{name:'Search'})).toBeNull();
+    fireEvent.click(screen.getAllByLabelText('Filter name')[0]);
+    fireEvent.change(screen.getByRole('textbox',{name:'Filter name'}),{target:{value:'node-22'}});
     expect(screen.getByText('node-22')).toBeTruthy();
     expect(screen.queryByText('node-01')).toBeNull();
     fireEvent.click(screen.getByRole('button',{name:'Columns'}));
     fireEvent.click(screen.getByRole('checkbox',{name:'Score'}));
     expect(screen.getAllByRole('columnheader')).toHaveLength(1);
   });
-  it('filters categorical columns from the header filter control', () => {
+  it('filters categorical columns with a checkbox list in the header', () => {
     const filterColumns: DataGridColumn<Row>[] = [columns[0], { ...columns[1], filterValue: row => row.score > 10 ? 'high' : 'low', filterOptions: [{ value: 'high', label: 'High' }, { value: 'low', label: 'Low' }] }];
     renderGrid({ columns: filterColumns });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Filter score' }), { target: { value: 'high' } });
+    fireEvent.click(screen.getByLabelText('Filter score'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'High' }));
     expect(screen.getAllByRole('row')).toHaveLength(11);
     expect(screen.getByText('node-01')).toBeTruthy();
     expect(screen.queryByText('node-20')).toBeNull();

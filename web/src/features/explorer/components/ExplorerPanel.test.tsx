@@ -20,7 +20,7 @@ describe('ExplorerPanel server-side shard pagination', () => {
       requests.push(url);
       if (url.pathname.endsWith('/explorer/summary')) return new Response(JSON.stringify(summary), { status: 200 });
       const page = Number(url.searchParams.get('page') || '1');
-      const query = url.searchParams.get('q') || '';
+      const query = url.searchParams.get('filter.index.contains') || url.searchParams.get('q') || '';
       const result = query ? { items: [shard('logs-z')], total: 1, page: 1, page_size: 50 } : { items: [shard(page === 1 ? 'logs-a' : 'logs-z')], total: 251, page, page_size: 200 };
       return new Response(JSON.stringify(result), { status: 200 });
     }));
@@ -33,8 +33,8 @@ describe('ExplorerPanel server-side shard pagination', () => {
     expect(await screen.findByText('logs-z')).toBeTruthy();
     await waitFor(() => expect(requests.some(url => url.pathname.endsWith('/explorer/shards') && url.searchParams.get('page') === '2')).toBe(true));
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Filter shards' }), { target: { value: 'logs-z' } });
-    await waitFor(() => expect(requests.some(url => url.pathname.endsWith('/explorer/shards') && url.searchParams.get('q') === 'logs-z' && url.searchParams.get('page') === '1')).toBe(true));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Index' }), { target: { value: 'logs-z' } });
+    await waitFor(() => expect(requests.some(url => url.pathname.endsWith('/explorer/shards') && url.searchParams.get('filter.index.contains') === 'logs-z' && url.searchParams.get('page') === '1')).toBe(true));
     await waitFor(() => expect(screen.queryByText(/updating/)).toBeNull());
     expect(screen.getByText(content => content.includes('1 shard copies') && content.includes('page 1 of 1'))).toBeTruthy();
   });

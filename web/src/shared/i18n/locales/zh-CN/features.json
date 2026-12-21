@@ -1272,5 +1272,15 @@
   "Copy build information": "复制构建信息",
   "Build information copied": "构建信息已复制",
   "Export diagnostic report": "导出诊断报告",
-  "Diagnostic report exported": "诊断报告已导出"
+  "Diagnostic report exported": "诊断报告已导出",
+  "Contains": "包含",
+  "Filter nodes by name or ID": "按节点名称或 ID 筛选",
+  "Filter thread pool types": "筛选线程池类型",
+  "Thread pool type": "线程池类型",
+  "No thread pools match the selected types": "没有符合所选类型的线程池",
+  "Global proxy used by outbound cluster connections": "用于集群出站连接的全局代理",
+  "Proxy": "代理",
+  "Filter directly by index, node and shard state.": "按索引、节点和分片状态直接筛选。",
+  "Index map filters": "索引分布图筛选",
+  "Filter health": "按健康状态筛选"
 }

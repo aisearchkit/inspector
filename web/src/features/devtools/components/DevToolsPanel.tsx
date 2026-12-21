@@ -6,7 +6,7 @@ import '@/shared/i18n/features';
 import i18n from '@/shared/i18n';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
-import { ShieldCheck, Copy, Download, Play, RotateCcw, Braces, ClipboardCopy, Maximize2, Minimize2, History, ScrollText, X, ChevronDown } from 'lucide-react';
+import { ShieldCheck, Copy, Download, Play, RotateCcw, Braces, ClipboardCopy, Maximize2, Minimize2, History, ScrollText, X, ChevronDown, Globe, Power, PowerOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { devtoolsService, devToolsQueryKeys } from '../services/devtools';
 import { useDevToolsAudit, useDevToolsHistory, useDevToolsMode } from '../hooks/useDevToolsData';
@@ -63,12 +63,13 @@ export function parseConsoleRequest(value: string): ConsoleRequest | null {
  return { method: match[1].toUpperCase(), path: match[2], body: lines.slice(start + 1).join('\n').trim() };
 }
 
-export function buildConsoleCurl(request: ConsoleRequest, endpoint = 'https://<elasticsearch-host>:9200', authType = ''): string {
+export function buildConsoleCurl(request: ConsoleRequest, endpoint = 'https://<elasticsearch-host>:9200', authType = '', proxyEndpoint = ''): string {
  const base = (() => { try { const url = new URL(endpoint); url.username = ''; url.password = ''; url.search = ''; url.hash = ''; return url.toString().replace(/\/+$/, ''); } catch { return 'https://<elasticsearch-host>:9200'; } })();
  const target = `${base}${request.path.startsWith('/') ? request.path : `/${request.path}`}`;
  const quote = (value: string) => "'" + value.replace(/'/g, "'\\''") + "'";
+ const proxy = (() => { if (!proxyEndpoint) return []; try { const url = new URL(proxyEndpoint); if (!['http:','https:','socks5:','socks5h:'].includes(url.protocol)) return []; url.username=''; url.password=''; url.search=''; url.hash=''; return [`  --proxy ${quote(url.toString().replace(/\/$/,''))}`]; } catch { return []; } })();
  const auth = authType === 'basic' ? ["  -u '<username>:<password>'"] : authType === 'api_key' ? ["  -H 'Authorization: ApiKey <base64-api-key>'"] : authType === 'bearer' ? ["  -H 'Authorization: Bearer <token>'"] : [];
- return [`curl -X ${request.method.toUpperCase()} ${quote(target)}`, ...auth, `  -H 'Content-Type: application/json'`, ...(request.body.trim() ? [`  --data-raw ${quote(request.body.trim())}`] : [])].join(' ' + String.fromCharCode(92) + '\n');
+ return [`curl -X ${request.method.toUpperCase()} ${quote(target)}`, ...proxy, ...auth, `  -H 'Content-Type: application/json'`, ...(request.body.trim() ? [`  --data-raw ${quote(request.body.trim())}`] : [])].join(' ' + String.fromCharCode(92) + '\n');
 }
 
 export function isMutatingDevtoolsRequest(method: string, path: string): boolean {
@@ -89,6 +90,9 @@ export function DevToolsPanel({clusterId}:{clusterId:number}) {
  const historyQuery=useDevToolsHistory(clusterId); const auditQuery=useDevToolsAudit(clusterId); const modeQuery=useDevToolsMode(clusterId);
  const indicesQuery=useQuery({queryKey:['cluster',clusterId,'indices'],queryFn:({signal})=>api.indices(clusterId,signal),enabled:!!clusterId});
  const clustersQuery=useQuery({queryKey:['clusters'],queryFn:api.clusters});
+ const proxySettingsQuery=useQuery({queryKey:['settings'],queryFn:api.settings});
+ const proxyConfigured=proxySettingsQuery.data?.proxy_configured??false;
+ const proxyDisplayURL=proxySettingsQuery.data?.proxy_display_url??'';
  const history=historyQuery.data??[]; const audit=auditQuery.data??[]; const operationMode=modeQuery.data?.enabled??false; const modeExpiry=modeQuery.data?.expires_at??'';
  const indexNames=(indicesQuery.data??[]).map(item=>item.name); const cluster=clustersQuery.data?.find(item=>item.id===clusterId); const clusterEndpoint=cluster?.endpoint??''; const clusterAuthType=cluster?.auth_type??'';
  useEffect(()=>{setResult(undefined);setInspectorTab(null);},[clusterId]);
@@ -102,7 +106,7 @@ export function DevToolsPanel({clusterId}:{clusterId:number}) {
  const enableMode=()=>setConfirmKind('enable');
  const disableMode=async()=>{try{await devtoolsService.disableMode(clusterId);await queryClient.invalidateQueries({queryKey:devToolsQueryKeys.mode(clusterId)});toast.success(t("Operation mode disabled"));}catch(error){toast.error(error instanceof Error?error.message:t("Could not disable operation mode"));}};
  const restore=(r:any)=>{const next=`${r.method} ${r.path}${r.body?`\n${r.body}`:''}`;setRequestText(next);setHint(t("已从历史记录恢复请求。"));setInspectorTab(null);};
- const copyCurl=async()=>{const request=parseConsoleRequest(requestText);if(!request){toast.error(t("Enter a valid Console request line"));return;}try{await navigator.clipboard.writeText(buildConsoleCurl(request,clusterEndpoint||undefined,clusterAuthType));toast.success(t("cURL copied"));}catch{toast.error(t("Clipboard access is unavailable"));}};
+ const copyCurl=async()=>{const request=parseConsoleRequest(requestText);if(!request){toast.error(t("Enter a valid Console request line"));return;}try{await navigator.clipboard.writeText(buildConsoleCurl(request,clusterEndpoint||undefined,clusterAuthType,proxyDisplayURL));toast.success(t("cURL copied"));}catch{toast.error(t("Clipboard access is unavailable"));}};
  const copyResponse=async()=>{const value=typeof result?.parsed==='string'?result.parsed:JSON.stringify(result?.parsed,null,2);try{await navigator.clipboard.writeText(value);setCopyState(true);window.setTimeout(()=>setCopyState(false),1600);toast.success(t("Response copied"));}catch{toast.error(t("Clipboard access is unavailable"));}};
  const copyBuildInfo=async()=>{const info=[`Version: ${__APP_BUILD_INFO__.version}`,`Build time: ${__APP_BUILD_INFO__.builtAt}`,`Git commit: ${__APP_BUILD_INFO__.commit}`,`Git branch: ${__APP_BUILD_INFO__.branch}`,`Working tree dirty: ${__APP_BUILD_INFO__.gitDirty}`,`Go: ${__APP_BUILD_INFO__.goVersion}`,`Node: ${__APP_BUILD_INFO__.nodeVersion}`,`Build platform: ${__APP_BUILD_INFO__.platform}`,`Build mode: ${__APP_BUILD_INFO__.mode}`].join('\n');try{await navigator.clipboard.writeText(info);toast.success(t("Build information copied"));}catch{toast.error(t("Clipboard access is unavailable"));}};
  const buildDate=new Date(__APP_BUILD_INFO__.builtAt);
@@ -151,8 +155,9 @@ export function DevToolsPanel({clusterId}:{clusterId:number}) {
     <Button size="sm" variant={inspectorTab==='history'?'secondary':'outline'} className="devtools-inspector-trigger" onClick={()=>setInspectorTab(current=>current==='history'?null:'history')} aria-expanded={inspectorTab==='history'}><History size={14}/>{t("Recent requests")}<small>{history.length}</small></Button>
     <Button size="sm" variant={inspectorTab==='audit'?'secondary':'outline'} className="devtools-inspector-trigger" onClick={()=>setInspectorTab(current=>current==='audit'?null:'audit')} aria-expanded={inspectorTab==='audit'}><ScrollText size={14}/>{t("Audit log")}<small>{audit.length}</small></Button>
     <Button size="icon" variant="ghost" onClick={()=>setIsFullscreen(value=>!value)} aria-label={isFullscreen?t("Exit fullscreen"):t("Fullscreen")} title={isFullscreen?t("Exit fullscreen"):t("Fullscreen")}>{isFullscreen?<Minimize2 size={16}/>:<Maximize2 size={16}/>}</Button>
+    {proxyConfigured&&<span className="devtools-proxy-pill" title={t('Global proxy used by outbound cluster connections')}><Globe size={12}/><span>{t('Proxy')}</span><code>{proxyDisplayURL}</code></span>}
     <span className={`devtools-mode-pill ${operationMode?'is-enabled':'is-guided'}`}>{operationMode?t("Operation mode"):t("Guided mode")}</span>
-    {operationMode?<><span className="text-xs text-muted-foreground">{t("Expires")} {modeExpiry?formatTime(new Date(modeExpiry)):t("soon")}</span><Button variant="outline" size="sm" onClick={disableMode}>{t("Disable operations")}</Button></>:<Button variant="outline" size="sm" className="devtools-enable-mode" onClick={enableMode}>{t("Enable operation mode")}</Button>}
+    {operationMode?<><span className="text-xs text-muted-foreground">{t("Expires")} {modeExpiry?formatTime(new Date(modeExpiry)):t("soon")}</span><Button variant="outline" size="sm" onClick={disableMode}><PowerOff size={14}/>{t("Disable operations")}</Button></>:<Button variant="outline" size="sm" className="devtools-enable-mode" onClick={enableMode}><Power size={14}/>{t("Enable operation mode")}</Button>}
    </div>}>
    {inspectorTab&&<section className="devtools-inspector-drawer" aria-label={inspectorTab==='history'?t("Recent requests"):t("Operation audit log")}>
     <header><div><strong>{inspectorTab==='history'?t("Recent requests"):t("Operation audit log")}</strong><p>{inspectorTab==='history'?t("Saved in SQLite · last 100"):t("SQLite · last 200 operations")}</p></div><Button size="icon" variant="ghost" aria-label={t("Close")} onClick={()=>setInspectorTab(null)}><X size={16}/></Button></header>

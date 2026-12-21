@@ -143,18 +143,14 @@ export function IndexStorageMap({ clusterId, indices }: { clusterId: number; ind
 
   return <>
     <section className="storage-map-card rounded-xl border bg-card p-4 shadow-sm">
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2 font-semibold">{t("Index Storage Map")} <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">{visibleIndices.length} {t("indices")}</span>{focusedRange && <><span className="text-xs text-muted-foreground">/ {t("Similar-size indices")} · {focusedRange.label}</span><button type="button" className="storage-map-back" onClick={()=>{setFocusedRange(null);setFocusedTile(0);}}>{t("Back to all indices")}</button></>}</div>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="sr-only" htmlFor="storage-metric">{t("Storage metric")}</label>
-          <SelectField id="storage-metric" className="h-8 min-w-36" value={metric} onValueChange={value => { setMetric(value as StorageMetric); setFocusedRange(null); setFocusedTile(0); }} options={[{value:"store_bytes",label:t("Store Size")},{value:"primary_store_bytes",label:t("Primary Store")}]} />
-          <label className="sr-only" htmlFor="storage-search">{t("Search indices")}</label>
-          <input id="storage-search" className="h-8 w-44 rounded-md border bg-background px-3 text-sm" placeholder={t("Search indices")} value={query} onChange={event => setQuery(event.target.value)} />
-          <label className="sr-only" htmlFor="storage-health">{t("Health filter")}</label>
-          <SelectField id="storage-health" className="h-8 min-w-32" value={health} onValueChange={setHealth} options={[{value:"all",label:t("All health")},{value:"green",label:t("Green")},{value:"yellow",label:t("Yellow")},{value:"red",label:t("Red")}]} />
-          <Switch checked={showClosed} onCheckedChange={setShowClosed} label={t("Show closed")}/><Switch checked={showSystem} onCheckedChange={setShowSystem} label={t("Show system indices")}/>
-        </div>
+      <header className="storage-map-heading"><div className="flex min-w-0 items-center gap-2 font-semibold">{t("Index Storage Map")} <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">{visibleIndices.length} {t("indices")}</span>{focusedRange && <><span className="text-xs text-muted-foreground">/ {t("Similar-size indices")} · {focusedRange.label}</span><button type="button" className="storage-map-back" onClick={()=>{setFocusedRange(null);setFocusedTile(0);}}>{t("Back to all indices")}</button></>}</div>
+        <label className="storage-map-metric"><span>{t("Storage metric")}</span><SelectField id="storage-metric" className="h-8 min-w-36" value={metric} onValueChange={value => { setMetric(value as StorageMetric); setFocusedRange(null); setFocusedTile(0); }} options={[{value:"store_bytes",label:t("Store Size")},{value:"primary_store_bytes",label:t("Primary Store")}]} /></label>
       </header>
+      <div className="storage-map-filters" aria-label={t('Index map filters')}>
+        <label className="storage-map-filter"><span>{t("Index")}</span><input id="storage-search" placeholder={t("Search indices")} value={query} onChange={event => setQuery(event.target.value)} /></label>
+        <label className="storage-map-filter"><span>{t("Health")}</span><SelectField id="storage-health" className="h-9 min-w-32" value={health} onValueChange={setHealth} options={[{value:"all",label:t("All health")},{value:"green",label:t("Green")},{value:"yellow",label:t("Yellow")},{value:"red",label:t("Red")}]} /></label>
+        <Switch checked={showClosed} onCheckedChange={setShowClosed} label={t("Show closed")}/><Switch checked={showSystem} onCheckedChange={setShowSystem} label={t("Show system indices")}/>
+      </div>
       <div className="storage-map-legend mb-3 flex flex-wrap items-center gap-4 text-xs"><span><i className="storage-map-palette"/>{t("Each color represents an index")}</span><span className="ml-auto text-muted-foreground">{t("Visible total:")} {formatBytes(total)}</span></div>
       {rectangles.length ? <div className="storage-map-canvas" role="group" aria-label={t("Index storage treemap")}>
         <canvas ref={canvasRef} className="storage-map-canvas-surface" role="application" tabIndex={0}

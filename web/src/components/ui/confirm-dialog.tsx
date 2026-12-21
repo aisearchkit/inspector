@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, X, Check, Trash2 } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 
@@ -23,7 +23,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
         <Dialog.Popup className="ui-confirm-dialog">
           <div className="ui-confirm-heading"><span className={destructive ? 'ui-confirm-icon is-danger' : 'ui-confirm-icon'}><AlertTriangle size={18}/></span><div className="min-w-0"><Dialog.Title className="ui-dialog-title">{title}</Dialog.Title>{description && <Dialog.Description className="ui-dialog-description">{description}</Dialog.Description>}</div></div>
           {children && <div className="ui-confirm-body">{children}</div>}
-          <div className="ui-dialog-actions"><Button type="button" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>{cancelLabel}</Button><Button type="button" variant={destructive ? 'destructive' : 'default'} loading={busy} onClick={() => void onConfirm()}>{confirmLabel}</Button></div>
+          <div className="ui-dialog-actions"><Button type="button" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}><X size={14}/>{cancelLabel}</Button><Button type="button" variant={destructive ? 'destructive' : 'default'} loading={busy} onClick={() => void onConfirm()}>{destructive?<Trash2 size={14}/>:<Check size={14}/ >}{confirmLabel}</Button></div>
         </Dialog.Popup>
       </Dialog.Viewport>
     </Dialog.Portal>

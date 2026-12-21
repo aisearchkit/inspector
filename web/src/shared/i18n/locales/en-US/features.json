@@ -1272,5 +1272,15 @@
   "Copy build information": "Copy build information",
   "Build information copied": "Build information copied",
   "Export diagnostic report": "Export diagnostic report",
-  "Diagnostic report exported": "Diagnostic report exported"
+  "Diagnostic report exported": "Diagnostic report exported",
+  "Contains": "Contains",
+  "Filter nodes by name or ID": "Filter nodes by name or ID",
+  "Filter thread pool types": "Filter thread pool types",
+  "Thread pool type": "Thread pool type",
+  "No thread pools match the selected types": "No thread pools match the selected types",
+  "Global proxy used by outbound cluster connections": "Global proxy used by outbound cluster connections",
+  "Proxy": "Proxy",
+  "Filter directly by index, node and shard state.": "Filter directly by index, node and shard state.",
+  "Index map filters": "Index map filters",
+  "Filter health": "Filter health"
 }
