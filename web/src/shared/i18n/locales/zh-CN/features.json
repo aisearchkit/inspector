@@ -1282,5 +1282,9 @@
   "Proxy": "代理",
   "Filter directly by index, node and shard state.": "按索引、节点和分片状态直接筛选。",
   "Index map filters": "索引分布图筛选",
-  "Filter health": "按健康状态筛选"
+  "Filter health": "按健康状态筛选",
+  "Loading request history…": "正在加载请求历史…",
+  "Loading audit log…": "正在加载操作审计…",
+  "Waiting for the cluster response.": "正在等待集群响应。",
+  "Could not load diagnostic history": "无法加载诊断历史"
 }

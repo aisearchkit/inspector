@@ -1282,5 +1282,9 @@
   "Proxy": "Proxy",
   "Filter directly by index, node and shard state.": "Filter directly by index, node and shard state.",
   "Index map filters": "Index map filters",
-  "Filter health": "Filter health"
+  "Filter health": "Filter health",
+  "Loading request history…": "Loading request history…",
+  "Loading audit log…": "Loading audit log…",
+  "Waiting for the cluster response.": "Waiting for the cluster response.",
+  "Could not load diagnostic history": "Could not load diagnostic history"
 }
