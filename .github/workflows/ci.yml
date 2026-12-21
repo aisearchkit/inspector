@@ -59,6 +59,9 @@ jobs:
       - name: Check diagnostic message catalogs
         run: pnpm run check:diagnostics-i18n
         working-directory: web
+      - name: Check light and dark theme contrast (WCAG AA)
+        run: pnpm run check:contrast
+        working-directory: web
       - name: Enforce UI quality gate
         run: pnpm run check:ui-quality
         working-directory: web

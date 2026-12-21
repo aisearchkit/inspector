@@ -17,7 +17,7 @@
   --secondary: 210 40% 96%;
   --secondary-foreground: 222 47% 11%;
   --muted: 210 40% 96%;
-  --muted-foreground: 215 16% 47%;
+  --muted-foreground: 215 16% 44%;
   --accent: 210 40% 96%;
   --accent-foreground: 222 47% 11%;
   --destructive: 0 72% 51%;
@@ -326,3 +326,5 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .45; }
 .nodes-table th button { display:inline-flex; min-width:0; align-items:center; gap:5px; white-space:nowrap; }
 .nodes-table th button svg { flex:0 0 13px; }
 .nodes-sort-idle { opacity:.35; }
+
+[aria-invalid="true"] { border-color: hsl(var(--destructive)) !important; }

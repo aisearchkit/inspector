@@ -64,5 +64,7 @@
   "Display preferences": "Display preferences",
   "Proxy security details": "Proxy security details",
   "Proxy configuration details": "Proxy configuration details",
-  "Save": "Save"
+  "Save": "Save",
+  "Enter a valid HTTP, HTTPS or SOCKS5 proxy URL.": "Enter a valid HTTP, HTTPS or SOCKS5 proxy URL.",
+  "Enter a valid HTTPS webhook URL.": "Enter a valid HTTPS webhook URL."
 }

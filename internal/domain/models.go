@@ -30,17 +30,18 @@ type DevtoolsEntry struct {
 	CreatedAt  time.Time `json:"created_at"`
 }
 type OperationAudit struct {
-	ID         int64     `json:"id"`
-	ClusterID  int64     `json:"cluster_id"`
-	Method     string    `json:"method"`
-	Path       string    `json:"path"`
-	Body       string    `json:"body"`
-	StatusCode int       `json:"status_code"`
-	DurationMS int64     `json:"duration_ms"`
-	Outcome    string    `json:"outcome"`
-	Error      string    `json:"error,omitempty"`
-	Confirmed  bool      `json:"confirmed"`
-	CreatedAt  time.Time `json:"created_at"`
+	ID           int64     `json:"id"`
+	ClusterID    int64     `json:"cluster_id"`
+	Method       string    `json:"method"`
+	Path         string    `json:"path"`
+	Body         string    `json:"body"`
+	ResponseBody string    `json:"response_body,omitempty"`
+	StatusCode   int       `json:"status_code"`
+	DurationMS   int64     `json:"duration_ms"`
+	Outcome      string    `json:"outcome"`
+	Error        string    `json:"error,omitempty"`
+	Confirmed    bool      `json:"confirmed"`
+	CreatedAt    time.Time `json:"created_at"`
 }
 type Inspection struct {
 	ID           int64           `json:"id"`

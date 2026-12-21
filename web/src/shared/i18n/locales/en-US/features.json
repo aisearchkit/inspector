@@ -1286,5 +1286,17 @@
   "Loading request history…": "Loading request history…",
   "Loading audit log…": "Loading audit log…",
   "Waiting for the cluster response.": "Waiting for the cluster response.",
-  "Could not load diagnostic history": "Could not load diagnostic history"
+  "Could not load diagnostic history": "Could not load diagnostic history",
+  "Evidence timeline": "Evidence timeline",
+  "Initial evidence for this candidate": "Initial evidence for this candidate",
+  "First observed": "First observed",
+  "Metric observation started": "Metric observation started",
+  "Observation window ended": "Observation window ended",
+  "Observation window is ongoing": "Observation window is ongoing",
+  "Last observed": "Last observed",
+  "View details": "View details",
+  "Audit record details": "Audit record details",
+  "Empty request body": "Empty request body",
+  "No response body was recorded": "No response body was recorded",
+  "Request and response are stored together in this audit record.": "Request and response are stored together in this audit record."
 }

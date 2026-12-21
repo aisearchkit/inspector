@@ -62,6 +62,7 @@ func Open(path string) (*Store, error) {
 	// Idempotent schema upgrades preserve existing cluster and diagnostic data.
 	for _, migration := range []struct{ table, name, statement string }{
 		{"clusters", "engine", `ALTER TABLE clusters ADD COLUMN engine TEXT NOT NULL DEFAULT ''`},
+		{"operation_audit", "response_body", `ALTER TABLE operation_audit ADD COLUMN response_body TEXT NOT NULL DEFAULT ''`},
 		{"diagnostic_interventions", "control_node_ids", `ALTER TABLE diagnostic_interventions ADD COLUMN control_node_ids TEXT NOT NULL DEFAULT '[]'`},
 		{"diagnostic_interventions", "confounders", `ALTER TABLE diagnostic_interventions ADD COLUMN confounders TEXT NOT NULL DEFAULT '{}'`},
 		{"diagnostic_alerts", "recommendation", `ALTER TABLE diagnostic_alerts ADD COLUMN recommendation TEXT NOT NULL DEFAULT ''`},
@@ -246,7 +247,7 @@ func (s *Store) ListDevtoolsHistory(clusterID int64) ([]DevtoolsEntry, error) {
 }
 
 func (s *Store) SaveOperationAudit(e OperationAudit) (OperationAudit, error) {
-	res, err := s.DB.Exec(`INSERT INTO operation_audit(cluster_id,method,path,body,status_code,duration_ms,outcome,error,confirmed) VALUES(?,?,?,?,?,?,?,?,?)`, e.ClusterID, e.Method, e.Path, e.Body, e.StatusCode, e.DurationMS, e.Outcome, e.Error, e.Confirmed)
+	res, err := s.DB.Exec(`INSERT INTO operation_audit(cluster_id,method,path,body,response_body,status_code,duration_ms,outcome,error,confirmed) VALUES(?,?,?,?,?,?,?,?,?,?)`, e.ClusterID, e.Method, e.Path, e.Body, e.ResponseBody, e.StatusCode, e.DurationMS, e.Outcome, e.Error, e.Confirmed)
 	if err != nil {
 		return e, err
 	}
@@ -255,7 +256,7 @@ func (s *Store) SaveOperationAudit(e OperationAudit) (OperationAudit, error) {
 	return e, nil
 }
 func (s *Store) ListOperationAudit(clusterID int64) ([]OperationAudit, error) {
-	rows, err := s.DB.Query(`SELECT id,cluster_id,method,path,body,status_code,duration_ms,outcome,error,confirmed,created_at FROM operation_audit WHERE cluster_id=? ORDER BY created_at DESC,id DESC LIMIT 200`, clusterID)
+	rows, err := s.DB.Query(`SELECT id,cluster_id,method,path,body,response_body,status_code,duration_ms,outcome,error,confirmed,created_at FROM operation_audit WHERE cluster_id=? ORDER BY created_at DESC,id DESC LIMIT 200`, clusterID)
 	if err != nil {
 		return nil, err
 	}
@@ -264,7 +265,7 @@ func (s *Store) ListOperationAudit(clusterID int64) ([]OperationAudit, error) {
 	for rows.Next() {
 		var e OperationAudit
 		var confirmed int
-		if err = rows.Scan(&e.ID, &e.ClusterID, &e.Method, &e.Path, &e.Body, &e.StatusCode, &e.DurationMS, &e.Outcome, &e.Error, &confirmed, &e.CreatedAt); err != nil {
+		if err = rows.Scan(&e.ID, &e.ClusterID, &e.Method, &e.Path, &e.Body, &e.ResponseBody, &e.StatusCode, &e.DurationMS, &e.Outcome, &e.Error, &confirmed, &e.CreatedAt); err != nil {
 			return nil, err
 		}
 		e.Confirmed = confirmed != 0

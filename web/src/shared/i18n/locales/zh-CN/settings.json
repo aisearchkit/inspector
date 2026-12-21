@@ -64,5 +64,7 @@
   "Display preferences": "显示偏好",
   "Proxy security details": "代理安全说明",
   "Proxy configuration details": "代理配置说明",
-  "Save": "保存"
+  "Save": "保存",
+  "Enter a valid HTTP, HTTPS or SOCKS5 proxy URL.": "请输入有效的 HTTP、HTTPS 或 SOCKS5 代理地址。",
+  "Enter a valid HTTPS webhook URL.": "请输入有效的 HTTPS Webhook 地址。"
 }

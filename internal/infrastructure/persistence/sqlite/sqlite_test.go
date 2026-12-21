@@ -290,6 +290,23 @@ INSERT INTO operation_audit(id,cluster_id,method,path,body,status_code,duration_
 			t.Fatalf("%s record %d not preserved: count=%d err=%v", item.table, item.id, count, err)
 		}
 	}
+	auditRows, err := store.ListOperationAudit(7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(auditRows) != 1 || auditRows[0].ID != 14 || auditRows[0].ResponseBody != "" {
+		t.Fatalf("legacy audit record did not survive response-body migration: %+v", auditRows)
+	}
+	if _, err := store.SaveOperationAudit(OperationAudit{ClusterID: 7, Method: "POST", Path: "/_cluster/reroute", Body: "{}", ResponseBody: `{"acknowledged":true}`, Outcome: "success", Confirmed: true}); err != nil {
+		t.Fatal(err)
+	}
+	auditRows, err = store.ListOperationAudit(7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(auditRows) != 2 || auditRows[0].ResponseBody != `{"acknowledged":true}` {
+		t.Fatalf("audit response body was not persisted: %+v", auditRows)
+	}
 	info, err := os.Stat(path)
 	if err != nil {
 		t.Fatal(err)

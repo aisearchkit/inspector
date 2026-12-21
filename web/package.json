@@ -23,7 +23,8 @@
     "test:e2e": "playwright test --config playwright.config.ts",
     "prepare:monaco": "node scripts/prepare-monaco.cjs",
     "predev": "corepack pnpm prepare:monaco",
-    "prebuild": "corepack pnpm prepare:monaco"
+    "prebuild": "corepack pnpm prepare:monaco",
+    "check:contrast": "node scripts/check-theme-contrast.cjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

@@ -1158,7 +1158,7 @@
   "Shard allocation snapshot": "分片分配实时快照",
   "Inspect node": "查看节点",
   "Likely cause:": "可能原因：",
-  "Response body": "响应内容",
+  "Response body": "响应正文",
   "Cluster metric timeline": "集群指标时间序列",
   "shared time axis": "统一时间轴",
   "GC time delta": "GC 时间增量",
@@ -1286,5 +1286,17 @@
   "Loading request history…": "正在加载请求历史…",
   "Loading audit log…": "正在加载操作审计…",
   "Waiting for the cluster response.": "正在等待集群响应。",
-  "Could not load diagnostic history": "无法加载诊断历史"
+  "Could not load diagnostic history": "无法加载诊断历史",
+  "Evidence timeline": "证据时间线",
+  "Initial evidence for this candidate": "首次采集到该根因候选的证据",
+  "First observed": "首次观测",
+  "Metric observation started": "指标观测开始",
+  "Observation window ended": "观测窗口结束",
+  "Observation window is ongoing": "观测窗口仍在进行",
+  "Last observed": "最近观测",
+  "View details": "查看详情",
+  "Audit record details": "审计记录详情",
+  "Empty request body": "空请求正文",
+  "No response body was recorded": "未记录响应正文",
+  "Request and response are stored together in this audit record.": "请求与响应保存在同一条审计记录中。"
 }

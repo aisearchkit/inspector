@@ -118,7 +118,7 @@ func (s *Service) Execute(ctx context.Context, id int64, in DevToolsRequest) (De
 		} else if status < 200 || status >= 300 {
 			outcome = "http_error"
 		}
-		if _, auditErr := s.records.SaveOperationAudit(domain.OperationAudit{ClusterID: id, Method: in.Method, Path: in.Path, Body: in.Body, StatusCode: status, DurationMS: duration.Milliseconds(), Outcome: outcome, Error: errText, Confirmed: true}); auditErr != nil {
+		if _, auditErr := s.records.SaveOperationAudit(domain.OperationAudit{ClusterID: id, Method: in.Method, Path: in.Path, Body: in.Body, StatusCode: status, DurationMS: duration.Milliseconds(), ResponseBody: string(body), Outcome: outcome, Error: errText, Confirmed: true}); auditErr != nil {
 			log.Printf("save operation audit: %v", auditErr)
 		}
 	}
