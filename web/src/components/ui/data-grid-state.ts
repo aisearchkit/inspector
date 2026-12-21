@@ -17,24 +17,20 @@ export type DataGridQuery = {
   filters?: Record<string, string>;
 };
 export type DataGridPage<T> = { items: T[]; total: number; page: number; page_size: number };
+export type DataGridServerQuery = { pageIndex:number; pageSize:number; sorting:DataGridSort; globalFilter:string; filters?:Record<string,string> };
+export function toDataGridServerParams(query:DataGridServerQuery):URLSearchParams {
+  const params=new URLSearchParams();
+  params.set('page',String(query.pageIndex+1)); params.set('page_size',String(query.pageSize));
+  if(query.sorting){params.set('sort',query.sorting.id);params.set('order',query.sorting.direction);}
+  if(query.globalFilter.trim())params.set('q',query.globalFilter.trim());
+  for(const [key,value] of Object.entries(query.filters??{}).sort(([a],[b])=>a.localeCompare(b))){if(!value.trim())continue; const expression=key.includes('.')?key:`${key}.eq`; params.set(`filter.${expression}`,value.trim());}
+  return params;
+}
 export const DEFAULT_DATA_GRID_STATE: DataGridState = {
   sorting: null, pageIndex: 0, pageSize: 20, globalFilter: '', filters: {}, columnVisibility: {}, columnOrder: [], columnSizing: {},
 };
 
-export function dataGridQueryParams(query: DataGridQuery): URLSearchParams {
-  const params = new URLSearchParams();
-  params.set('page', String(query.pageIndex + 1));
-  params.set('page_size', String(query.pageSize));
-  if (query.sorting) {
-    params.set('sort', query.sorting.id);
-    params.set('order', query.sorting.direction);
-  }
-  if (query.globalFilter.trim()) params.set('q', query.globalFilter.trim());
-  for (const [key, value] of Object.entries(query.filters ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
-    if (value.trim()) params.set(key, value.trim());
-  }
-  return params;
-}
+export function dataGridQueryParams(query: DataGridQuery): URLSearchParams { return toDataGridServerParams(query); }
 
 export function dataGridQueryKey(query: DataGridQuery): readonly unknown[] {
   return ['data-grid', query.pageIndex, query.pageSize, query.sorting?.id ?? '', query.sorting?.direction ?? '', query.globalFilter.trim(), ...Object.entries(query.filters ?? {}).sort(([a], [b]) => a.localeCompare(b)).flatMap(([key, value]) => [key, value])];

@@ -19,6 +19,7 @@ import (
 	"github.com/aisearchkit/inspector/internal/repository"
 	"strings"
 
+	"github.com/aisearchkit/inspector/internal/datagrid"
 	"github.com/aisearchkit/inspector/internal/domain"
 	_ "github.com/aisearchkit/inspector/internal/engines/compat"
 	_ "github.com/aisearchkit/inspector/internal/engines/easysearch"
@@ -349,25 +350,24 @@ func (s *Server) clusterRoutes(w http.ResponseWriter, r *http.Request) {
 				}
 				write(w, 200, v)
 			case "shards":
-				page, _ := strconv.Atoi(r.URL.Query().Get("page"))
-				pageSize, _ := strconv.Atoi(r.URL.Query().Get("page_size"))
-				filters := make([]clusterapp.ExplorerShardFilter, 0)
-				for key, values := range r.URL.Query() {
-					if !strings.HasPrefix(key, "filter.") || len(values) == 0 {
-						continue
-					}
-					parts := strings.Split(key, ".")
-					if len(parts) != 3 {
-						fail(w, 400, errors.New("invalid filter expression"))
-						return
-					}
-					filters = append(filters, clusterapp.ExplorerShardFilter{Field: parts[1], Operator: parts[2], Value: values[0]})
+				query, queryErr := datagrid.Parse(r.URL.Query())
+				if queryErr != nil {
+					fail(w, 400, queryErr)
+					return
+				}
+				if err := clusterapp.ValidateExplorerShardSort(query.Sort); err != nil {
+					fail(w, 400, err)
+					return
+				}
+				filters := make([]clusterapp.ExplorerShardFilter, 0, len(query.Filters))
+				for _, filter := range query.Filters {
+					filters = append(filters, clusterapp.ExplorerShardFilter{Field: filter.Field, Operator: filter.Operator, Value: filter.Value})
 				}
 				if err := clusterapp.ValidateExplorerShardFilters(filters); err != nil {
 					fail(w, 400, err)
 					return
 				}
-				v, err := s.Clusters.ExplorerShards(ctx, id, clusterapp.ExplorerShardQuery{Filters: filters, Page: page, PageSize: pageSize, State: r.URL.Query().Get("state"), Query: r.URL.Query().Get("q"), Sort: r.URL.Query().Get("sort"), Order: r.URL.Query().Get("order")})
+				v, err := s.Clusters.ExplorerShards(ctx, id, clusterapp.ExplorerShardQuery{Filters: filters, Page: query.Page, PageSize: query.PageSize, State: r.URL.Query().Get("state"), Query: query.Search, Sort: query.Sort, Order: query.Order})
 				if err != nil {
 					fail(w, 502, err)
 					return

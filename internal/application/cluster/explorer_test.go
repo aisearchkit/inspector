@@ -143,3 +143,19 @@ func TestExplorerShardFilterOperatorsAndAllowlist(t *testing.T) {
 		}
 	}
 }
+
+func TestPaginateExplorerShardsUsesStableTieBreakers(t *testing.T) {
+	shards := []platformengine.Shard{
+		{Index: "logs", Shard: "2", Primary: "p", State: "STARTED", Node: "node-b"},
+		{Index: "logs", Shard: "1", Primary: "p", State: "STARTED", Node: "node-a"},
+		{Index: "logs", Shard: "1", Primary: "p", State: "STARTED", Node: "node-a"},
+	}
+	first := paginateExplorerShards(shards, ExplorerShardQuery{Page: 1, PageSize: 2, Sort: "index", Order: "asc"})
+	second := paginateExplorerShards([]platformengine.Shard{shards[2], shards[0], shards[1]}, ExplorerShardQuery{Page: 2, PageSize: 2, Sort: "index", Order: "asc"})
+	if len(first.Items) != 2 || len(second.Items) != 1 {
+		t.Fatalf("unexpected page lengths: %d %d", len(first.Items), len(second.Items))
+	}
+	if first.Items[0].Shard != "1" || first.Items[1].Shard != "1" || second.Items[0].Shard != "2" {
+		t.Fatalf("tie-break order was not deterministic: first=%+v second=%+v", first.Items, second.Items)
+	}
+}

@@ -17,7 +17,8 @@ export type ClusterNode = { id:string; name:string; roles:string[]; heap_percent
 export type IndexInfo = { name: string; health: string; status: string; primaries: number; replicas: number; docs: number; deleted_docs: number; store_bytes: number; primary_store_bytes: number; field_count: number };
 export type ExplorerSummary = { nodes: any[]; recoveries: any[]; cluster_settings: Record<string, unknown>; shard_count: number; unassigned_shards: number; relocating_shards: number; initializing_shards: number; shard_distribution: { node: string; count: number }[] };
 export type ExplorerShard = { index: string; shard: string; primary: string; state: string; docs: string; store: string; ip: string; node: string; unassigned_reason: string };
-export type ExplorerShardPage = { items: ExplorerShard[]; total: number; page: number; page_size: number };
+export type DataGridPage<T> = { items:T[]; total:number; page:number; page_size:number };
+export type ExplorerShardPage = DataGridPage<ExplorerShard>;
 export type ExplorerShardParams = { page: number; page_size: number; state?: string; q?: string; sort?: string; order?: 'asc' | 'desc'; filters?: Record<string,string> };
 export class ApiError extends Error {
   readonly detail: string;

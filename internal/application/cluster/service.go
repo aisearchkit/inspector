@@ -267,6 +267,16 @@ func normalizeExplorerShardSort(value string) string {
 	return sortKey
 }
 
+func ValidateExplorerShardSort(value string) error {
+	if strings.TrimSpace(value) == "" {
+		return nil
+	}
+	if _, ok := explorerShardSortableFields[strings.ToLower(strings.TrimSpace(value))]; !ok {
+		return fmt.Errorf("unsupported shard sort field %q", value)
+	}
+	return nil
+}
+
 var explorerShardFilterFields = map[string]bool{"index": true, "shard": true, "primary": true, "state": true, "docs": true, "store": true, "ip": true, "node": true, "unassigned_reason": true}
 var explorerShardFilterOperators = map[string]bool{"eq": true, "neq": true, "contains": true, "gt": true, "gte": true, "lt": true, "lte": true, "in": true}
 
@@ -418,20 +428,49 @@ func paginateExplorerShards(shards []platformengine.Shard, query ExplorerShardQu
 	}
 	sort.SliceStable(filtered, func(i, j int) bool {
 		a, b := value(filtered[i]), value(filtered[j])
+		comparison := 0
 		if sortKey == "docs" || sortKey == "store" || sortKey == "shard" {
 			av, aerr := strconv.ParseFloat(strings.TrimSpace(a), 64)
 			bv, berr := strconv.ParseFloat(strings.TrimSpace(b), 64)
 			if aerr == nil && berr == nil {
-				if descending {
-					return av > bv
+				if av < bv {
+					comparison = -1
+				} else if av > bv {
+					comparison = 1
 				}
-				return av < bv
+			}
+		}
+		if comparison == 0 {
+			comparison = strings.Compare(strings.ToLower(a), strings.ToLower(b))
+		}
+		if comparison == 0 {
+			// Deterministic tie-breakers prevent records with equal primary sort values
+			// from jumping between pages when the source iteration order changes.
+			left, right := filtered[i], filtered[j]
+			comparison = strings.Compare(strings.ToLower(left.Index), strings.ToLower(right.Index))
+			if comparison == 0 {
+				ls, _ := strconv.Atoi(left.Shard)
+				rs, _ := strconv.Atoi(right.Shard)
+				if ls < rs {
+					comparison = -1
+				} else if ls > rs {
+					comparison = 1
+				}
+			}
+			if comparison == 0 {
+				comparison = strings.Compare(left.Primary, right.Primary)
+			}
+			if comparison == 0 {
+				comparison = strings.Compare(strings.ToLower(left.Node), strings.ToLower(right.Node))
+			}
+			if comparison == 0 {
+				comparison = strings.Compare(strings.ToLower(left.State), strings.ToLower(right.State))
 			}
 		}
 		if descending {
-			return strings.ToLower(a) > strings.ToLower(b)
+			return comparison > 0
 		}
-		return strings.ToLower(a) < strings.ToLower(b)
+		return comparison < 0
 	})
 	total := len(filtered)
 	start := total

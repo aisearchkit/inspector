@@ -7,7 +7,13 @@ describe('shared DataGrid state and server query contract',()=>{
   beforeEach(()=>localStorage.clear());
   it('serializes page, sort, search and filters into the server paging protocol',()=>{
     const params=dataGridQueryParams({pageIndex:2,pageSize:50,sorting:{id:'store_bytes',direction:'desc'},globalFilter:' logs ',filters:{state:'UNASSIGNED',node:''}});
-    expect(params.toString()).toBe('page=3&page_size=50&sort=store_bytes&order=desc&q=logs&state=UNASSIGNED');
+    expect(params.toString()).toBe('page=3&page_size=50&sort=store_bytes&order=desc&q=logs&filter.state.eq=UNASSIGNED');
+  });
+  it('uses the shared query encoder for deterministic server filters',()=>{
+    const params=dataGridQueryParams({pageIndex:0,pageSize:25,sorting:{id:'created_at',direction:'desc'},globalFilter:' audit ',filters:{'outcome.eq':'success','method.in':'POST,PUT'}});
+    expect(params.get('page')).toBe('1'); expect(params.get('page_size')).toBe('25');
+    expect(params.get('sort')).toBe('created_at'); expect(params.get('order')).toBe('desc');
+    expect(params.get('q')).toBe('audit'); expect(params.get('filter.outcome.eq')).toBe('success');
   });
   it('round-trips shareable URL state while leaving column preferences out of the URL',()=>{
     const state={...parseDataGridState({}),pageIndex:4,pageSize:50,sorting:{id:'store',direction:'desc' as const},globalFilter:'logs',filters:{state:'UNASSIGNED'},columnVisibility:{node:false}};
@@ -19,8 +25,8 @@ describe('shared DataGrid state and server query contract',()=>{
   it('validates sort fields against an explicit allowlist',()=>{expect(validateSortField('docs',['index','docs'],'index')).toBe('docs');expect(validateSortField('bad',['index','docs'],'index')).toBe('index');});
   it('encodes structured filters using field/operator query names',()=>{
     const params=dataGridQueryParams({pageIndex:0,pageSize:50,sorting:null,globalFilter:'',filters:{'docs.gte':'100','index.contains':'logs'}});
-    expect(params.get('docs.gte')).toBe('100');
-    expect(params.get('index.contains')).toBe('logs');
+    expect(params.get('filter.docs.gte')).toBe('100');
+    expect(params.get('filter.index.contains')).toBe('logs');
   });
   it('creates deterministic query keys regardless of filter insertion order',()=>{
     const base={pageIndex:0,pageSize:20,sorting:null,globalFilter:''};
