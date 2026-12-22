@@ -378,7 +378,7 @@ test('feature pages expose one scoped refresh and inspection filters live in col
   await page.getByRole('button', { name: /Inspections/i }).click();
   await expect(page.locator('.topbar-refresh')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^刷新$|^Refresh$/i })).toHaveCount(1);
-  await expect(page.getByRole('textbox', { name: /Search/i })).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: /Search/i })).toHaveCount(1);
   const startedFilter = page.locator('details.ui-data-grid-filter-menu > summary[aria-label="Filter started"]');
   await startedFilter.click();
   const filterInput = page.getByRole('textbox', { name: 'Filter started' });

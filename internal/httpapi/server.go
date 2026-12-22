@@ -668,7 +668,12 @@ func (s *Server) clusterRoutes(w http.ResponseWriter, r *http.Request) {
 		write(w, 200, report)
 	case "inspections":
 		if r.Method == http.MethodGet {
-			v, e := s.Inspections.List(id)
+			query, parseErr := datagrid.Parse(r.URL.Query())
+			if parseErr != nil {
+				fail(w, 400, parseErr)
+				return
+			}
+			v, e := s.Inspections.ListPage(id, query)
 			if e != nil {
 				fail(w, 500, e)
 				return

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/aisearchkit/inspector/internal/application/devtools"
+	"github.com/aisearchkit/inspector/internal/datagrid"
 	"github.com/aisearchkit/inspector/internal/domain"
 )
 
@@ -19,6 +20,8 @@ type devToolsApplication interface {
 	DisableMode(int64)
 	History(int64) ([]domain.DevtoolsEntry, error)
 	Audit(int64) ([]domain.OperationAudit, error)
+	HistoryPage(int64, datagrid.Query) (datagrid.Page[domain.DevtoolsEntry], error)
+	AuditPage(int64, datagrid.Query) (datagrid.Page[domain.OperationAudit], error)
 	Execute(context.Context, int64, devtools.DevToolsRequest) (devtools.DevToolsResult, error)
 }
 
@@ -61,7 +64,12 @@ func (s *Server) devtools(w http.ResponseWriter, r *http.Request, clusterID int6
 			method(w)
 			return
 		}
-		rows, err := s.DevTools.Audit(clusterID)
+		query, err := datagrid.Parse(r.URL.Query())
+		if err != nil {
+			fail(w, 400, err)
+			return
+		}
+		rows, err := s.DevTools.AuditPage(clusterID, query)
 		if err != nil {
 			fail(w, 500, err)
 			return
@@ -74,7 +82,12 @@ func (s *Server) devtools(w http.ResponseWriter, r *http.Request, clusterID int6
 			method(w)
 			return
 		}
-		rows, err := s.DevTools.History(clusterID)
+		query, err := datagrid.Parse(r.URL.Query())
+		if err != nil {
+			fail(w, 400, err)
+			return
+		}
+		rows, err := s.DevTools.HistoryPage(clusterID, query)
 		if err != nil {
 			fail(w, 500, err)
 			return

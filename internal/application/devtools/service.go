@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aisearchkit/inspector/internal/datagrid"
 	"github.com/aisearchkit/inspector/internal/domain"
 	platformengine "github.com/aisearchkit/inspector/internal/platform/engine"
 	"github.com/aisearchkit/inspector/internal/repository"
@@ -66,6 +67,12 @@ func (s *Service) EnableMode(id int64, confirmed bool) (OperationMode, error) {
 	return OperationMode{Enabled: true, ExpiresAt: until}, nil
 }
 func (s *Service) DisableMode(id int64) { s.mu.Lock(); delete(s.modes, id); s.mu.Unlock() }
+func (s *Service) HistoryPage(id int64, q datagrid.Query) (datagrid.Page[domain.DevtoolsEntry], error) {
+	return s.records.ListDevtoolsHistoryPage(id, q)
+}
+func (s *Service) AuditPage(id int64, q datagrid.Query) (datagrid.Page[domain.OperationAudit], error) {
+	return s.records.ListOperationAuditPage(id, q)
+}
 func (s *Service) History(id int64) ([]domain.DevtoolsEntry, error) {
 	return s.records.ListDevtoolsHistory(id)
 }

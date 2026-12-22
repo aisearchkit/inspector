@@ -44,9 +44,10 @@ export interface DataGridProps<T> {
   manualSorting?: boolean;
   manualFiltering?: boolean;
   totalRows?: number;
+  serverSearch?: boolean;
   toolbarActions?: React.ReactNode;
 }
-export function DataGrid<T>({ rows, columns, getRowId, empty, labels, pageSize: initialPageSize=10, pageSizeOptions=[10,20,50], searchable, rowActions, bulkActions=[], expandedRowId, renderExpanded, onExpandedRowChange, selection=false, className, storageKey, state: controlledState, onStateChange, manualPagination=false, manualSorting=false, manualFiltering=false, totalRows, toolbarActions }: DataGridProps<T>) {
+export function DataGrid<T>({ rows, columns, getRowId, empty, labels, pageSize: initialPageSize=10, pageSizeOptions=[10,20,50], searchable, rowActions, bulkActions=[], expandedRowId, renderExpanded, onExpandedRowChange, selection=false, className, storageKey, state: controlledState, onStateChange, manualPagination=false, manualSorting=false, manualFiltering=false, totalRows, serverSearch=false, toolbarActions }: DataGridProps<T>) {
   const { t } = useTranslation('features');
   const gridState = useDataGridState({ storageKey, initialState: { pageSize: initialPageSize, columnVisibility: Object.fromEntries(columns.filter(column=>column.defaultVisible===false).map(column=>[column.id,false])) } });
   const state = controlledState ?? gridState.state;
@@ -74,6 +75,7 @@ export function DataGrid<T>({ rows, columns, getRowId, empty, labels, pageSize: 
     <div className="ui-data-grid-toolbar">
 
       <div className="ui-data-grid-toolbar-actions">
+        {serverSearch && labels.search && <input aria-label={labels.search} placeholder={labels.search} value={state.globalFilter} onChange={event=>updateState({globalFilter:event.target.value,pageIndex:0})} className="h-8 min-w-40 rounded-md border bg-background px-2 text-sm" />}
         {toolbarActions}
         {selectedRows.length>0&&<><span className="ui-data-grid-selected">{selectedRows.length} {labels.selected}</span>{bulkActions.map(action=><Button key={action.label} size="sm" variant={action.destructive?'destructive':'outline'} onClick={()=>{action.onSelect(selectedRows);setSelected(new Set());}}>{action.label}</Button>)}</>}
         <Popover.Root><Popover.Trigger render={<Button size="icon" variant="ghost" className="ui-data-grid-column-trigger" aria-label={labels.columns} title={labels.columns}/>}><Settings2 size={16}/></Popover.Trigger><PopoverContent align="end" className="ui-data-grid-column-menu" aria-label={labels.columns}><div className="ui-data-grid-menu-title">{labels.columns}</div>{orderedColumns.map((column,index)=><div key={column.id} className="ui-data-grid-column-option"><Checkbox aria-label={String(column.header)} checked={state.columnVisibility[column.id]!==false} onCheckedChange={checked=>updateState(current=>({...current,columnVisibility:{...current.columnVisibility,[column.id]:checked}}))}/><span className="min-w-0 flex-1">{column.header}</span><button type="button" aria-label={`Move ${column.id} left`} disabled={index===0} onClick={()=>updateState(current=>({...current,columnOrder:orderedColumns.map(item=>item.id).filter(id=>id!==column.id).flatMap((id,i)=>i===index-1?[column.id,id]:[id])}))}>←</button><button type="button" aria-label={`Move ${column.id} right`} disabled={index===orderedColumns.length-1} onClick={()=>updateState(current=>({...current,columnOrder:orderedColumns.map(item=>item.id).filter(id=>id!==column.id).flatMap((id,i)=>i===index?[id,column.id]:[id])}))}>→</button></div>)}{!columns.length&&<span className="text-muted-foreground">{labels.noColumns}</span>}</PopoverContent></Popover.Root>

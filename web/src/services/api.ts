@@ -17,7 +17,9 @@ export type ClusterNode = { id:string; name:string; roles:string[]; heap_percent
 export type IndexInfo = { name: string; health: string; status: string; primaries: number; replicas: number; docs: number; deleted_docs: number; store_bytes: number; primary_store_bytes: number; field_count: number };
 export type ExplorerSummary = { nodes: any[]; recoveries: any[]; cluster_settings: Record<string, unknown>; shard_count: number; unassigned_shards: number; relocating_shards: number; initializing_shards: number; shard_distribution: { node: string; count: number }[] };
 export type ExplorerShard = { index: string; shard: string; primary: string; state: string; docs: string; store: string; ip: string; node: string; unassigned_reason: string };
-export type DataGridPage<T> = { items:T[]; total:number; page:number; page_size:number };
+export type DataGridPage<T> = { items:T[]; total:number; page:number; page_size:number; snapshot?:number };
+export type ServerGridParams = {pageIndex?:number;pageSize?:number;sorting?:{id:string;direction:'asc'|'desc'}|null;globalFilter?:string;filters?:Record<string,string>;snapshot?:number};
+function serverGridSearch(params:ServerGridParams={}):string { const query=new URLSearchParams();query.set('page',String((params.pageIndex??0)+1));query.set('page_size',String(params.pageSize??20));if(params.sorting){query.set('sort',params.sorting.id);query.set('order',params.sorting.direction);}if(params.globalFilter?.trim())query.set('q',params.globalFilter.trim());if(params.snapshot!==undefined)query.set('snapshot',String(params.snapshot));for(const [expression,value] of Object.entries(params.filters??{})){if(!value.trim())continue;const [field,operator]=expression.split('.');if(field&&operator)query.set(`filter.${field}.${operator}`,value.trim());}return query.toString();}
 export type ExplorerShardPage = DataGridPage<ExplorerShard>;
 export type ExplorerShardParams = { page: number; page_size: number; state?: string; q?: string; sort?: string; order?: 'asc' | 'desc'; filters?: Record<string,string> };
 export class ApiError extends Error {
@@ -82,11 +84,11 @@ export const api = {
   diagnosticRules: (id: number) => call<DiagnosticRuleConfig>(`/api/clusters/${id}/diagnostics/rules`),
   saveDiagnosticRules: (id: number, config: DiagnosticRuleConfig) => call<DiagnosticRuleConfig>(`/api/clusters/${id}/diagnostics/rules`, { method: 'PUT', body: JSON.stringify(config) }),
   inspect: (id: number) => call<any>(`/api/clusters/${id}/inspections`, { method: 'POST', signal: AbortSignal.timeout(35_000) }),
-  history: (id: number, signal?: AbortSignal) => call<any[]>(`/api/clusters/${id}/inspections`, {signal}),
+  history: (id: number, signal?: AbortSignal, params:ServerGridParams={}) => call<DataGridPage<any>>(`/api/clusters/${id}/inspections?${serverGridSearch(params)}`, {signal}),
   devtools: (id:number, data:{method:string;path:string;body:string;confirmed?:boolean}) => call<DevtoolsResult>(`/api/clusters/${id}/devtools`,{method:'POST',body:JSON.stringify(data)}),
-  devtoolsHistory: (id:number, signal?:AbortSignal) => call<DevtoolsEntry[]>(`/api/clusters/${id}/devtools/history`, {signal}),
+  devtoolsHistory: (id:number, params:ServerGridParams={}, signal?:AbortSignal) => call<DataGridPage<DevtoolsEntry>>(`/api/clusters/${id}/devtools/history?${serverGridSearch(params)}`, {signal}),
   operationMode: (id:number, signal?:AbortSignal) => call<{enabled:boolean;expires_at:string}>(`/api/clusters/${id}/devtools/mode`, {signal}),
   enableOperationMode: (id:number) => call<{enabled:boolean;expires_at:string}>(`/api/clusters/${id}/devtools/mode`,{method:'POST',body:JSON.stringify({confirm:true})}),
   disableOperationMode: (id:number) => call(`/api/clusters/${id}/devtools/mode`,{method:'DELETE'}),
-  operationAudit: (id:number, signal?:AbortSignal) => call<OperationAudit[]>(`/api/clusters/${id}/devtools/audit`, {signal}),
+  operationAudit: (id:number, params:ServerGridParams={}, signal?:AbortSignal) => call<DataGridPage<OperationAudit>>(`/api/clusters/${id}/devtools/audit?${serverGridSearch(params)}`, {signal}),
 };

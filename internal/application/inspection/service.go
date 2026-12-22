@@ -11,6 +11,7 @@ import (
 	"time"
 
 	performanceapp "github.com/aisearchkit/inspector/internal/application/performance"
+	"github.com/aisearchkit/inspector/internal/datagrid"
 	"github.com/aisearchkit/inspector/internal/diagnostics"
 	"github.com/aisearchkit/inspector/internal/domain"
 	legacyinspection "github.com/aisearchkit/inspector/internal/inspection"
@@ -34,6 +35,9 @@ func New(clusters repository.ClusterRepository, records repository.InspectionRep
 	return service
 }
 func (s *Service) List(id int64) ([]domain.Inspection, error) { return s.records.ListInspections(id) }
+func (s *Service) ListPage(id int64, q datagrid.Query) (datagrid.Page[domain.Inspection], error) {
+	return s.records.ListInspectionsPage(id, q)
+}
 func (s *Service) client(id int64) (platformengine.EngineAdapter, error) {
 	c, err := s.clusters.GetCluster(id)
 	if err != nil {

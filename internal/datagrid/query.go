@@ -14,14 +14,16 @@ const MaxPageSize = 200
 type Filter struct{ Field, Operator, Value string }
 type Query struct {
 	Page, PageSize      int
+	SnapshotID          int64
 	Sort, Order, Search string
 	Filters             []Filter
 }
 type Page[T any] struct {
-	Items    []T `json:"items"`
-	Total    int `json:"total"`
-	Page     int `json:"page"`
-	PageSize int `json:"page_size"`
+	Items    []T   `json:"items"`
+	Total    int   `json:"total"`
+	Page     int   `json:"page"`
+	PageSize int   `json:"page_size"`
+	Snapshot int64 `json:"snapshot,omitempty"`
 }
 
 // Parse accepts page/page_size/sort/order/q and filter.<field>.<operator>.
@@ -41,6 +43,16 @@ func Parse(values url.Values) (Query, error) {
 			return Query{}, fmt.Errorf("page_size must be between 1 and %d", MaxPageSize)
 		}
 		q.PageSize = n
+	}
+	if q.Page > int(^uint(0)>>1)/q.PageSize {
+		return Query{}, fmt.Errorf("page is too large")
+	}
+	if raw := values.Get("snapshot"); raw != "" {
+		n, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || n < 0 {
+			return Query{}, fmt.Errorf("snapshot must be a non-negative integer")
+		}
+		q.SnapshotID = n
 	}
 	if raw := values.Get("order"); raw != "" {
 		if raw != "asc" && raw != "desc" {

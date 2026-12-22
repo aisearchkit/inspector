@@ -1,18 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
 import { devtoolsService, devToolsQueryKeys } from '../services/devtools';
+import type { ServerGridParams } from '@/services/api';
 
-export function useDevToolsHistory(clusterId: number) {
+export function useDevToolsHistory(clusterId: number, params:ServerGridParams={}) {
+  const {snapshot: _snapshot, ...keyParams}=params;
   return useQuery({
-    queryKey: devToolsQueryKeys.history(clusterId),
-    queryFn: ({ signal }) => devtoolsService.history(clusterId, signal),
+    queryKey: [...devToolsQueryKeys.history(clusterId), keyParams],
+    queryFn: ({ signal }) => devtoolsService.history(clusterId, params, signal),
+    placeholderData: previous => previous,
     enabled: !!clusterId,
   });
 }
 
-export function useDevToolsAudit(clusterId: number) {
+export function useDevToolsAudit(clusterId: number, params:ServerGridParams={}) {
+  const {snapshot: _snapshot, ...keyParams}=params;
   return useQuery({
-    queryKey: devToolsQueryKeys.audit(clusterId),
-    queryFn: ({ signal }) => devtoolsService.audit(clusterId, signal),
+    queryKey: [...devToolsQueryKeys.audit(clusterId), keyParams],
+    queryFn: ({ signal }) => devtoolsService.audit(clusterId, params, signal),
+    placeholderData: previous => previous,
     enabled: !!clusterId,
   });
 }

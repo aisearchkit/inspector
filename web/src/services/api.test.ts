@@ -29,10 +29,22 @@ describe('request failure and recovery contract', () => {
   it('recovers on a subsequent request after a failed request', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({error:'temporarily unavailable'}), {status:503,headers:{'Content-Type':'application/json'}}))
-      .mockResolvedValueOnce(new Response(JSON.stringify([]), {status:200,headers:{'Content-Type':'application/json'}}));
+      .mockResolvedValueOnce(new Response(JSON.stringify({items:[],total:0,page:1,page_size:20}), {status:200,headers:{'Content-Type':'application/json'}}));
     vi.stubGlobal('fetch', fetchMock);
     await expect(api.history(1)).rejects.toBeInstanceOf(ApiError);
-    await expect(api.history(1)).resolves.toEqual([]);
+    await expect(api.history(1)).resolves.toEqual({items:[],total:0,page:1,page_size:20});
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+
+describe('database-backed history query contract', () => {
+  it('sends pagination, sorting, search and filters as server query parameters', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({items:[],total:41,page:2,page_size:10}), {status:200,headers:{'Content-Type':'application/json'}}));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await api.history(7, undefined, {pageIndex:1,pageSize:10,sorting:{id:'finding_count',direction:'desc'},globalFilter:'completed',filters:{'status.eq':'completed'},snapshot:41});
+    expect(result.total).toBe(41);
+    const url = String(fetchMock.mock.calls[0][0]);
+    expect(url).toContain('page=2'); expect(url).toContain('page_size=10'); expect(url).toContain('sort=finding_count'); expect(url).toContain('order=desc'); expect(url).toContain('q=completed'); expect(url).toContain('filter.status.eq=completed'); expect(url).toContain('snapshot=41');
   });
 });

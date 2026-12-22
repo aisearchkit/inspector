@@ -617,3 +617,38 @@ func TestNewWithDependenciesWiresFeaturePortsExplicitly(t *testing.T) {
 		t.Fatal("explicit optional feature ports were not wired")
 	}
 }
+
+func TestInspectionHistoryEndpointReturnsDatabasePage(t *testing.T) {
+	st, err := sqlite.Open(filepath.Join(t.TempDir(), "inspection-page.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	cluster, err := st.SaveCluster(domain.Cluster{Name: "test", Endpoint: "http://127.0.0.1:9200"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 9; i++ {
+		if _, err = st.SaveInspection(domain.Inspection{ClusterID: cluster.ID, Status: "completed", FindingCount: i, Findings: json.RawMessage(`[]`)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/clusters/%d/inspections?page=2&page_size=3&sort=finding_count&order=desc", cluster.ID), nil)
+	rec := httptest.NewRecorder()
+	New(st, st, st).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	var page struct {
+		Items    []domain.Inspection `json:"items"`
+		Total    int                 `json:"total"`
+		Page     int                 `json:"page"`
+		PageSize int                 `json:"page_size"`
+	}
+	if err = json.Unmarshal(rec.Body.Bytes(), &page); err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 9 || page.Page != 2 || page.PageSize != 3 || len(page.Items) != 3 || page.Items[0].FindingCount != 5 {
+		t.Fatalf("unexpected inspection page: %+v", page)
+	}
+}

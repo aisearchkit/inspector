@@ -137,3 +137,39 @@ func TestMutatingDevtoolsRequiresModeAndPerRequestConfirmation(t *testing.T) {
 		t.Fatalf("unexpected audit trail: %+v", rows)
 	}
 }
+
+func TestDevtoolsHistoryEndpointReturnsDatabasePage(t *testing.T) {
+	st, err := sqlite.Open(filepath.Join(t.TempDir(), "devtools-page.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	c, err := st.SaveCluster(sqlite.Cluster{Name: "test", Endpoint: "http://127.0.0.1:9200"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 7; i++ {
+		if _, err = st.SaveDevtoolsEntry(sqlite.DevtoolsEntry{ClusterID: c.ID, Method: "GET", Path: "/page/" + strconv.Itoa(i), DurationMS: int64(i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	srv := New(st, st, st)
+	req := httptest.NewRequest(http.MethodGet, "/api/clusters/"+itoa(c.ID)+"/devtools/history?page=2&page_size=2&sort=duration_ms&order=desc", nil)
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	var page struct {
+		Items    []sqlite.DevtoolsEntry `json:"items"`
+		Total    int                    `json:"total"`
+		Page     int                    `json:"page"`
+		PageSize int                    `json:"page_size"`
+	}
+	if err = json.Unmarshal(rec.Body.Bytes(), &page); err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 7 || page.Page != 2 || page.PageSize != 2 || len(page.Items) != 2 || page.Items[0].DurationMS != 4 {
+		t.Fatalf("unexpected server page: %+v", page)
+	}
+}
