@@ -144,7 +144,7 @@ test('cluster connection, health states, indices, mapping, shards and recovery',
   const shardControls = page.locator('.shard-analyzer-controls');
   const shardIndexFilter = shardControls.getByRole('textbox', { name: 'Index' });
   const shardNodeFilter = shardControls.getByRole('textbox', { name: 'Node' });
-  const shardStateFilter = shardControls.getByRole('button', { name: 'State' });
+  const shardStateFilter = shardControls.getByRole('button', { name: 'State', exact: true });
   await expect(shardIndexFilter).toBeVisible();
   await expect(shardNodeFilter).toBeVisible();
   await expect(shardStateFilter).toBeVisible();
@@ -208,6 +208,86 @@ test('cluster connection, health states, indices, mapping, shards and recovery',
   await expect(page.locator('.explorer-stat-grid .explorer-stat-card')).toHaveCount(4);
   await expect(page.getByText(/Active recoveries/i)).toBeVisible();
   await expect(page.getByText('logs-2026.12', { exact: true }).last()).toBeVisible();
+});
+
+
+test('Diagnostics history grids page, filter and preserve high-water snapshots', async ({ page }) => {
+  const pageRequests: Array<{ path: string; page: string | null; snapshot: string | null; q: string | null; sort: string | null; order: string | null; stateFilter: string | null }> = [];
+  const pageRows = (kind: string, query: URL) => {
+    const current = Number(query.searchParams.get('page') || '1');
+    const snapshot = Number(query.searchParams.get('snapshot') || '21');
+    pageRequests.push({ path: query.pathname, page: query.searchParams.get('page'), snapshot: query.searchParams.get('snapshot'), q: query.searchParams.get('q'), sort: query.searchParams.get('sort'), order: query.searchParams.get('order'), stateFilter: query.searchParams.get('filter.state.eq') });
+    const rows = Array.from({ length: 21 }, (_, index) => {
+      const id = index + 1;
+      if (kind === 'history') return { id, cluster_id: 1, generated_at: new Date(Date.UTC(2026, 11, 22, 0, id)).toISOString(), finding_count: id % 5, summary: { critical: id % 3, warning: id % 2, info: 0 }, report: { findings: [] } };
+      if (kind === 'interventions') return { id, cluster_id: 1, root_cause_id: `root-${id}`, occurred_at: new Date(Date.UTC(2026, 11, 22, 0, id)).toISOString(), title: `Intervention ${id}`, action: 'Reduce query concurrency', notes: '' };
+      if (kind === 'alerts') return { id, cluster_id: 1, dedupe_key: `rule:${id}`, rule_code: 'RULE_TEST', entity_id: `node-${id}`, severity: id % 2 ? 'warning' : 'critical', title: `Alert ${id}`, summary: `Alert summary ${id}`, state: id % 2 ? 'firing' : 'resolved', pending_count: 0, first_seen_at: new Date().toISOString(), last_seen_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+      if (kind === 'events') return { id, alert_id: id, cluster_id: 1, dedupe_key: `rule:${id}`, transition: id % 2 ? 'firing' : 'resolved', occurred_at: new Date().toISOString(), summary: `Transition ${id}`, severity: 'warning', title: `Event ${id}`, entity_id: `node-${id}`, data_quality_status: 'complete', window_start: new Date().toISOString(), window_end: new Date().toISOString() };
+      if (kind === 'deliveries') return { id, event_id: id, cluster_id: 1, dedupe_key: `rule:${id}`, transition: 'firing', summary: `Delivery ${id}`, severity: 'warning', title: `Delivery ${id}`, entity_id: `node-${id}`, data_quality_status: 'complete', status: id % 2 ? 'sent' : 'failed', attempts: 1, next_attempt_at: new Date().toISOString(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), last_error: `Delivery ${id}` };
+      return { id, cluster_id: 1, root_cause_id: `root-${id}`, kind: 'jvm', outcome: id % 2 ? 'confirmed' : 'inconclusive', predicted_confidence: 0.8, notes: `Review ${id}`, reviewed_at: new Date().toISOString() };
+    });
+    return { items: rows.slice((current - 1) * 20, current * 20), total: 21, page: current, page_size: 20, snapshot };
+  };
+  await page.route('**/api/clusters/*/diagnostics', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ cluster_id: 1, generated_at: new Date().toISOString(), summary: { critical: 0, warning: 0, info: 0 }, findings: [], root_causes: [], recommendations: [] }) }));
+  await page.route('**/api/clusters/*/diagnostics/rules', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ cluster_id: 1, rules: {} }) }));
+  await page.route('**/api/clusters/*/diagnostics/rules/catalog', route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.route('**/api/diagnostics/knowledge-base', route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.route('**/api/clusters/*/diagnostics/schedule', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ cluster_id: 1, enabled: false, interval_seconds: 300 }) }));
+  for (const [suffix, kind] of [['diagnostics/history', 'history'], ['diagnostics/interventions', 'interventions'], ['alerts/events', 'events'], ['alerts/notifications', 'deliveries'], ['diagnostics/root-causes/reviews', 'reviews'], ['alerts', 'alerts']] as const) {
+    await page.route(`**/api/clusters/*/${suffix}*`, route => {
+      const url = new URL(route.request().url());
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(pageRows(kind, url)) });
+    });
+  }
+  await connectMock(page);
+  await page.locator('.app-menu-item[title="Diagnostics"]').click();
+  await expect(page.getByRole('tablist', { name: 'Diagnostics sections' })).toBeVisible();
+  // The root-cause review list is available from the current findings view.
+  const reviewGrid = page.locator('.ui-data-grid').first();
+  await expect(reviewGrid).toBeVisible();
+  await expect(reviewGrid.getByText('Review 1', { exact: true })).toBeVisible();
+  await reviewGrid.getByRole('button', { name: 'Next' }).click();
+  await expect(reviewGrid.getByText('Review 21', { exact: true })).toBeVisible();
+  await expect.poll(() => pageRequests.some(item => item.path.endsWith('/diagnostics/root-causes/reviews') && item.page === '2' && item.snapshot === '21')).toBeTruthy();
+
+  await page.getByRole('tab', { name: /History/ }).click();
+  const historyGrid = page.locator('.ui-data-grid').nth(0);
+  await expect(historyGrid.getByText('#1', { exact: true })).toBeVisible();
+  await historyGrid.getByRole('button', { name: 'Next' }).click();
+  await expect(historyGrid.getByText('#21', { exact: true })).toBeVisible();
+  await expect.poll(() => pageRequests.some(item => item.path.endsWith('/diagnostics/history') && item.page === '2' && item.snapshot === '21')).toBeTruthy();
+  const interventionGrid = page.locator('.ui-data-grid').nth(1);
+  await expect(interventionGrid.getByText('Intervention 1', { exact: true })).toBeVisible();
+  await interventionGrid.getByRole('button', { name: 'Next' }).click();
+  await expect(interventionGrid.getByText('Intervention 21', { exact: true })).toBeVisible();
+  await expect.poll(() => pageRequests.some(item => item.path.endsWith('/diagnostics/interventions') && item.page === '2' && item.snapshot === '21')).toBeTruthy();
+
+  await page.getByRole('tab', { name: /Alerts & notifications/ }).click();
+  const alertGrid = page.locator('.ui-data-grid').nth(0);
+  await expect(alertGrid.getByText('Alert summary 1', { exact: true })).toBeVisible();
+  await alertGrid.getByRole('button', { name: 'Next' }).click();
+  await expect(alertGrid.getByText('Alert summary 21', { exact: true })).toBeVisible();
+  await expect.poll(() => pageRequests.some(item => item.path.endsWith('/alerts') && item.page === '2' && item.snapshot === '21')).toBeTruthy();
+  const eventGrid = page.locator('.ui-data-grid').nth(1);
+  await expect(eventGrid.getByText('Transition 1', { exact: true })).toBeVisible();
+  await eventGrid.getByRole('button', { name: 'Next' }).click();
+  await expect(eventGrid.getByText('Transition 21', { exact: true })).toBeVisible();
+  await expect.poll(() => pageRequests.some(item => item.path.endsWith('/alerts/events') && item.page === '2' && item.snapshot === '21')).toBeTruthy();
+  const deliveryGrid = page.locator('.ui-data-grid').nth(2);
+  await expect(deliveryGrid.getByText('Delivery 1', { exact: true })).toBeVisible();
+  await deliveryGrid.getByRole('button', { name: 'Next' }).click();
+  await expect(deliveryGrid.getByText('Delivery 21', { exact: true })).toBeVisible();
+  await expect.poll(() => pageRequests.some(item => item.path.endsWith('/alerts/notifications') && item.page === '2' && item.snapshot === '21')).toBeTruthy();
+
+  // Filter input changes must restart the snapshot instead of reusing a stale one.
+  const search = alertGrid.getByRole('textbox', { name: 'Search' });
+  await search.fill('node-2');
+  await expect.poll(() => pageRequests.some(item => item.path.endsWith('/alerts') && item.page === '1' && item.snapshot === null && item.q === 'node-2')).toBeTruthy();
+  await alertGrid.getByRole('button', { name: 'State', exact: true }).click();
+  await expect.poll(() => pageRequests.some(item => item.path.endsWith('/alerts') && item.page === '1' && item.snapshot === null && item.sort === 'state' && item.order === 'asc')).toBeTruthy();
+  await alertGrid.locator('summary[aria-label="Filter state"]').click();
+  await alertGrid.locator('.ui-data-grid-filter-option').filter({ hasText: 'Firing' }).click({ force: true });
+  await expect.poll(() => pageRequests.some(item => item.path.endsWith('/alerts') && item.page === '1' && item.snapshot === null && item.stateFilter === 'firing')).toBeTruthy();
 });
 
 test('DevTools uses a Kibana-style editor with REST and request-body completion', async ({ page }) => {
@@ -397,7 +477,7 @@ test('saved diagnostic runs can be cleared with explicit confirmation', async ({
   await page.getByRole('button', { name: /Diagnostics/i }).click();
   await expect(page.getByRole('tab', { name: /History/i })).toBeVisible({ timeout: 15000 });
   await page.getByRole('tab', { name: /History/i }).click();
-  await expect(page.getByText(/Run #/i).first()).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('#1', { exact: true })).toBeVisible({ timeout: 15000 });
   await page.getByRole('button', { name: /Clear history/i }).click();
   const dialog = page.getByRole('dialog', { name: /Clear saved diagnostic history/i });
   await expect(dialog).toBeVisible();

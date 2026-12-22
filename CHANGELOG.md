@@ -9,9 +9,13 @@ All notable changes to Inspect are documented here. This repository begins its p
 - Add composite indexes for diagnostic history, root-cause-scoped interventions, alert transitions and webhook delivery timelines.
 - Expose paged diagnostics HTTP responses while retaining legacy bounded responses for existing clients.
 - Migrate Diagnostics and Offline Analysis data loading to bounded page responses.
+- Add interactive server-side page navigation, search, sorting and filtering with high-water snapshot continuity for diagnostic runs, interventions, alerts, alert transitions, webhook deliveries and root-cause review history.
+- Add a deterministic 1-minute/5-minute Metrics roll-up aggregation contract preserving gauge min/avg/max, counter deltas/resets, sample coverage and gap information.
+- Add reproducible 10k/100k Diagnostics SQLite benchmarks and document p50/p95, process CPU, heap and RSS measurements.
 
 ### In progress
-- Browser pagination controls, large-history performance budgets, Metrics roll-ups and native Elasticsearch/OpenSearch/Easysearch dataset pagination remain planned; they are not represented as complete.
+- Metrics roll-up persistence, 24-hour/7-day retention and long-range query routing remain open.
+- Native Elasticsearch/OpenSearch/Easysearch filtering/sorting/pagination capability work remains open; CAT inventory still downloads full result sets before server-side paging, and no unsupported offset-pagination behavior is assumed.
 
 ## [0.1.5] - 2026-12-22
 

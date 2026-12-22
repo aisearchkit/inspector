@@ -1298,5 +1298,18 @@
   "Audit record details": "Audit record details",
   "Empty request body": "Empty request body",
   "No response body was recorded": "No response body was recorded",
-  "Request and response are stored together in this audit record.": "Request and response are stored together in this audit record."
+  "Request and response are stored together in this audit record.": "Request and response are stored together in this audit record.",
+  "Review history": "Review history",
+  "Reviewed": "Reviewed",
+  "Kind": "Kind",
+  "Predicted confidence": "Predicted confidence",
+  "Notes": "Notes",
+  "No root-cause reviews have been recorded.": "No root-cause reviews have been recorded.",
+  "No columns": "No columns",
+  "Could not load diagnostic schedule": "Could not load diagnostic schedule",
+  "Generated": "Generated",
+  "Intervention history": "Intervention history",
+  "Occurred": "Occurred",
+  "Title": "Title",
+  "No diagnostic interventions recorded.": "No diagnostic interventions recorded."
 }

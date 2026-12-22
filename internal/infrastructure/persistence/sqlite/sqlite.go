@@ -56,6 +56,7 @@ func Open(path string) (*Store, error) {
  CREATE INDEX IF NOT EXISTS idx_notification_deliveries_cluster_created_id ON notification_deliveries(cluster_id,created_at DESC,id DESC);
  CREATE TABLE IF NOT EXISTS diagnostic_root_cause_reviews (id INTEGER PRIMARY KEY AUTOINCREMENT,cluster_id INTEGER NOT NULL REFERENCES clusters(id) ON DELETE CASCADE,root_cause_id TEXT NOT NULL,kind TEXT NOT NULL,outcome TEXT NOT NULL,predicted_confidence REAL NOT NULL,notes TEXT NOT NULL DEFAULT '',reviewed_at DATETIME NOT NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP);
  CREATE INDEX IF NOT EXISTS idx_diagnostic_root_cause_reviews_cluster_created ON diagnostic_root_cause_reviews(cluster_id,created_at DESC,id DESC);
+ CREATE INDEX IF NOT EXISTS idx_diagnostic_root_cause_reviews_cluster_reviewed ON diagnostic_root_cause_reviews(cluster_id,reviewed_at DESC,id DESC);
  CREATE TABLE IF NOT EXISTS devtools_history (id INTEGER PRIMARY KEY AUTOINCREMENT,cluster_id INTEGER NOT NULL REFERENCES clusters(id) ON DELETE CASCADE,method TEXT NOT NULL,path TEXT NOT NULL,body TEXT NOT NULL DEFAULT '',status_code INTEGER NOT NULL DEFAULT 0,duration_ms INTEGER NOT NULL DEFAULT 0,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP);
  CREATE INDEX IF NOT EXISTS idx_devtools_cluster_created ON devtools_history(cluster_id,created_at DESC);
  CREATE INDEX IF NOT EXISTS idx_devtools_cluster_created_id ON devtools_history(cluster_id,created_at DESC,id DESC);

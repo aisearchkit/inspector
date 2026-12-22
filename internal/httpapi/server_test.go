@@ -282,6 +282,9 @@ func TestDiagnosticsHistoryAndRuleConfigRoutes(t *testing.T) {
 	if res := request(http.MethodGet, "/diagnostics/root-causes/reviews", ""); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), "Validated with a controlled change") {
 		t.Fatalf("list root cause reviews: %d %s", res.Code, res.Body.String())
 	}
+	if res := request(http.MethodGet, "/diagnostics/root-causes/reviews?page=1&page_size=10&sort=reviewed_at&order=desc", ""); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"items"`) || !strings.Contains(res.Body.String(), `"snapshot"`) {
+		t.Fatalf("paged root cause reviews: %d %s", res.Code, res.Body.String())
+	}
 	for i := 1; i < 10; i++ {
 		rootID := fmt.Sprintf("root-cause:node:jvm-heap-pressure:%d", i)
 		payload := fmt.Sprintf(`{"root_cause_id":%q,"outcome":"confirmed"}`, rootID)

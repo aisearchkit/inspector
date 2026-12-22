@@ -36,7 +36,7 @@ func pageArgs(args []any, q datagrid.Query) []any {
 func pageError[T any](err error) (datagrid.Page[T], error) { return datagrid.Page[T]{}, err }
 
 func (s *Store) ListDiagnosticRunsPage(clusterID int64, q datagrid.Query) (datagrid.Page[domain.DiagnosticRun], error) {
-	total, snapshot, where, order, args, tx, err := pageBase(s, "diagnostic_runs", clusterID, q, map[string]string{"created_at": "generated_at", "generated_at": "generated_at", "finding_count": "finding_count", "critical": "critical_count", "warning": "warning_count", "info": "info_count"}, map[string]string{"finding_count": "finding_count"}, []string{"report"})
+	total, snapshot, where, order, args, tx, err := pageBase(s, "diagnostic_runs", clusterID, q, map[string]string{"id": "id", "created_at": "generated_at", "generated_at": "generated_at", "finding_count": "finding_count", "critical": "critical_count", "warning": "warning_count", "info": "info_count"}, map[string]string{"finding_count": "finding_count"}, []string{"report"})
 	if err != nil {
 		return pageError[domain.DiagnosticRun](err)
 	}
@@ -65,7 +65,7 @@ func (s *Store) ListDiagnosticRunsPage(clusterID int64, q datagrid.Query) (datag
 	return datagrid.Page[domain.DiagnosticRun]{Items: out, Total: total, Page: q.Page, PageSize: q.PageSize, Snapshot: snapshot}, nil
 }
 func (s *Store) ListDiagnosticInterventionsPage(clusterID int64, q datagrid.Query) (datagrid.Page[domain.DiagnosticIntervention], error) {
-	total, snapshot, where, order, args, tx, err := pageBase(s, "diagnostic_interventions", clusterID, q, map[string]string{"created_at": "occurred_at", "occurred_at": "occurred_at", "title": "title", "action": "action"}, map[string]string{"root_cause_id": "root_cause_id", "title": "title", "action": "action"}, []string{"root_cause_id", "title", "action", "notes"})
+	total, snapshot, where, order, args, tx, err := pageBase(s, "diagnostic_interventions", clusterID, q, map[string]string{"id": "id", "root_cause_id": "root_cause_id", "created_at": "occurred_at", "occurred_at": "occurred_at", "title": "title", "action": "action", "notes": "notes"}, map[string]string{"root_cause_id": "root_cause_id", "title": "title", "action": "action", "notes": "notes"}, []string{"root_cause_id", "title", "action", "notes"})
 	if err != nil {
 		return pageError[domain.DiagnosticIntervention](err)
 	}
@@ -95,7 +95,7 @@ func (s *Store) ListDiagnosticInterventionsPage(clusterID int64, q datagrid.Quer
 	return datagrid.Page[domain.DiagnosticIntervention]{Items: out, Total: total, Page: q.Page, PageSize: q.PageSize, Snapshot: snapshot}, nil
 }
 func (s *Store) ListDiagnosticAlertsPage(clusterID int64, q datagrid.Query) (datagrid.Page[domain.DiagnosticAlert], error) {
-	total, snapshot, where, order, args, tx, err := pageBase(s, "diagnostic_alerts", clusterID, q, map[string]string{"created_at": "updated_at", "updated_at": "updated_at", "first_seen_at": "first_seen_at", "last_seen_at": "last_seen_at", "severity": "severity", "state": "state", "title": "title"}, map[string]string{"state": "state", "severity": "severity", "rule_code": "rule_code", "entity_id": "entity_id"}, []string{"dedupe_key", "rule_code", "entity_id", "title", "summary"})
+	total, snapshot, where, order, args, tx, err := pageBase(s, "diagnostic_alerts", clusterID, q, map[string]string{"id": "id", "created_at": "updated_at", "updated_at": "updated_at", "first_seen_at": "first_seen_at", "last_seen_at": "last_seen_at", "severity": "severity", "state": "state", "rule_code": "rule_code", "entity_id": "entity_id", "title": "title"}, map[string]string{"state": "state", "severity": "severity", "rule_code": "rule_code", "entity_id": "entity_id", "title": "title"}, []string{"dedupe_key", "rule_code", "entity_id", "title", "summary"})
 	if err != nil {
 		return pageError[domain.DiagnosticAlert](err)
 	}
@@ -122,7 +122,7 @@ func (s *Store) ListDiagnosticAlertsPage(clusterID int64, q datagrid.Query) (dat
 	return datagrid.Page[domain.DiagnosticAlert]{Items: out, Total: total, Page: q.Page, PageSize: q.PageSize, Snapshot: snapshot}, nil
 }
 func (s *Store) ListDiagnosticAlertEventsPage(clusterID int64, q datagrid.Query) (datagrid.Page[domain.DiagnosticAlertEvent], error) {
-	total, snapshot, where, order, args, tx, err := pageBase(s, "diagnostic_alert_events", clusterID, q, map[string]string{"created_at": "occurred_at", "occurred_at": "occurred_at", "transition": "transition", "severity": "severity", "title": "title"}, map[string]string{"transition": "transition", "severity": "severity", "dedupe_key": "dedupe_key"}, []string{"dedupe_key", "transition", "summary", "title", "entity_id"})
+	total, snapshot, where, order, args, tx, err := pageBase(s, "diagnostic_alert_events", clusterID, q, map[string]string{"id": "id", "created_at": "occurred_at", "occurred_at": "occurred_at", "transition": "transition", "severity": "severity", "dedupe_key": "dedupe_key", "data_quality_status": "data_quality_status", "title": "title"}, map[string]string{"transition": "transition", "severity": "severity", "dedupe_key": "dedupe_key", "data_quality_status": "data_quality_status", "title": "title"}, []string{"dedupe_key", "transition", "summary", "title", "entity_id"})
 	if err != nil {
 		return pageError[domain.DiagnosticAlertEvent](err)
 	}
@@ -158,7 +158,7 @@ func (s *Store) ListDiagnosticAlertEventsPage(clusterID int64, q datagrid.Query)
 	return datagrid.Page[domain.DiagnosticAlertEvent]{Items: out, Total: total, Page: q.Page, PageSize: q.PageSize, Snapshot: snapshot}, nil
 }
 func (s *Store) ListNotificationDeliveriesPage(clusterID int64, q datagrid.Query) (datagrid.Page[domain.NotificationDelivery], error) {
-	total, snapshot, where, order, args, tx, err := pageBase(s, "notification_deliveries", clusterID, q, map[string]string{"created_at": "created_at", "updated_at": "updated_at", "status": "status", "severity": "severity", "attempts": "attempts"}, map[string]string{"status": "status", "severity": "severity", "transition": "transition"}, []string{"dedupe_key", "title", "summary", "entity_id", "status"})
+	total, snapshot, where, order, args, tx, err := pageBase(s, "notification_deliveries", clusterID, q, map[string]string{"id": "id", "created_at": "created_at", "updated_at": "updated_at", "status": "status", "severity": "severity", "transition": "transition", "attempts": "attempts", "last_error": "last_error", "title": "title"}, map[string]string{"status": "status", "severity": "severity", "transition": "transition", "last_error": "last_error", "title": "title"}, []string{"dedupe_key", "title", "summary", "entity_id", "status"})
 	if err != nil {
 		return pageError[domain.NotificationDelivery](err)
 	}
@@ -195,3 +195,31 @@ func (s *Store) ListNotificationDeliveriesPage(clusterID int64, q datagrid.Query
 }
 
 var _ repository.DiagnosticPageRepository = (*Store)(nil)
+
+func (s *Store) ListDiagnosticRootCauseReviewsPage(clusterID int64, q datagrid.Query) (datagrid.Page[domain.DiagnosticRootCauseReview], error) {
+	total, snapshot, where, order, args, tx, err := pageBase(s, "diagnostic_root_cause_reviews", clusterID, q, map[string]string{"id": "id", "reviewed_at": "reviewed_at", "created_at": "created_at", "kind": "kind", "outcome": "outcome", "predicted_confidence": "predicted_confidence", "root_cause_id": "root_cause_id", "notes": "notes"}, map[string]string{"kind": "kind", "outcome": "outcome", "root_cause_id": "root_cause_id", "notes": "notes"}, []string{"root_cause_id", "kind", "outcome", "notes"})
+	if err != nil {
+		return pageError[domain.DiagnosticRootCauseReview](err)
+	}
+	defer tx.Rollback()
+	rows, err := tx.Query("SELECT id,cluster_id,root_cause_id,kind,outcome,predicted_confidence,notes,reviewed_at,created_at FROM diagnostic_root_cause_reviews WHERE "+where+order, pageArgs(args, q)...)
+	if err != nil {
+		return pageError[domain.DiagnosticRootCauseReview](err)
+	}
+	defer rows.Close()
+	out := []domain.DiagnosticRootCauseReview{}
+	for rows.Next() {
+		var v domain.DiagnosticRootCauseReview
+		if err = rows.Scan(&v.ID, &v.ClusterID, &v.RootCauseID, &v.Kind, &v.Outcome, &v.PredictedConfidence, &v.Notes, &v.ReviewedAt, &v.CreatedAt); err != nil {
+			return pageError[domain.DiagnosticRootCauseReview](err)
+		}
+		out = append(out, v)
+	}
+	if err = rows.Err(); err != nil {
+		return pageError[domain.DiagnosticRootCauseReview](err)
+	}
+	if err = tx.Commit(); err != nil {
+		return pageError[domain.DiagnosticRootCauseReview](err)
+	}
+	return datagrid.Page[domain.DiagnosticRootCauseReview]{Items: out, Total: total, Page: q.Page, PageSize: q.PageSize, Snapshot: snapshot}, nil
+}

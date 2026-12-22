@@ -595,6 +595,19 @@ func (s *Server) clusterRoutes(w http.ResponseWriter, r *http.Request) {
 		if len(parts) == 4 && parts[2] == "root-causes" && parts[3] == "reviews" {
 			switch r.Method {
 			case http.MethodGet:
+				if s.DiagnosticPages != nil && (r.URL.Query().Has("page") || r.URL.Query().Has("page_size") || r.URL.Query().Has("sort") || r.URL.Query().Has("q")) {
+					q, ok := parsePage()
+					if !ok {
+						return
+					}
+					page, err := s.DiagnosticPages.ListDiagnosticRootCauseReviewsPage(id, q)
+					if err != nil {
+						failPage(err)
+						return
+					}
+					write(w, http.StatusOK, page)
+					return
+				}
 				rows, err := s.Inspections.DiagnosticRootCauseReviews(id)
 				if err != nil {
 					failPage(err)

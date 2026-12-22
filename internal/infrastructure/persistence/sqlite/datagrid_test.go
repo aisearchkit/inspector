@@ -3,7 +3,10 @@ package sqlite
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
+	"runtime"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -214,5 +217,183 @@ func TestDiagnosticSQLitePagesFilterSortAndSnapshot(t *testing.T) {
 	}
 	if _, err = store.ListDiagnosticAlertsPage(cluster.ID, datagrid.Query{Page: 1, PageSize: 10, Sort: "cluster_id;DROP TABLE clusters"}); err == nil {
 		t.Fatal("untrusted sort identifier must be rejected")
+	}
+}
+
+// TestDiagnosticHistoryScaleBenchmark is an opt-in reproducible 10k/100k-row
+// SQLite benchmark. It measures filtered page queries after bulk fixture load.
+// Run with INSPECTOR_RUN_DIAGNOSTICS_BENCHMARK=1 go test ./internal/infrastructure/persistence/sqlite -run '^TestDiagnosticHistoryScaleBenchmark$' -count=1 -v.
+func TestDiagnosticHistoryScaleBenchmark(t *testing.T) {
+	if os.Getenv("INSPECTOR_RUN_DIAGNOSTICS_BENCHMARK") != "1" {
+		t.Skip("set INSPECTOR_RUN_DIAGNOSTICS_BENCHMARK=1 to run the 10k/100k benchmark")
+	}
+	for _, count := range []int{10_000, 100_000} {
+		t.Run(fmt.Sprintf("rows-%d", count), func(t *testing.T) { runDiagnosticHistoryScaleBenchmark(t, count) })
+	}
+}
+
+func runDiagnosticHistoryScaleBenchmark(t *testing.T, count int) {
+	t.Helper()
+	store, err := Open(filepath.Join(t.TempDir(), "diagnostics.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	cluster, err := store.SaveCluster(domain.Cluster{Name: "synthetic-diagnostics", Endpoint: "http://127.0.0.1:9200"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var before runtime.MemStats
+	runtime.ReadMemStats(&before)
+	cpuStart := diagnosticProcessCPUTime()
+	started := time.Now()
+	tx, err := store.DB.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stmt, err := tx.Prepare(`INSERT INTO diagnostic_runs(cluster_id,generated_at,finding_count,critical_count,warning_count,info_count,report) VALUES(?,?,?,?,?,?,?)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	for i := 0; i < count; i++ {
+		at := base.Add(time.Duration(i) * time.Second)
+		if _, err = stmt.Exec(cluster.ID, at, i%17, i%3, i%7, i%11, `{"summary":"synthetic diagnostic run"}`); err != nil {
+			t.Fatalf("insert fixture %d: %v", i, err)
+		}
+	}
+	if err = stmt.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err = tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	fixtureDuration := time.Since(started)
+	query := func(page int, filters []datagrid.Filter) time.Duration {
+		q := datagrid.Query{Page: page, PageSize: 50, Sort: "generated_at", Order: "desc", Filters: filters}
+		begin := time.Now()
+		result, e := store.ListDiagnosticRunsPage(cluster.ID, q)
+		elapsed := time.Since(begin)
+		if e != nil {
+			t.Fatalf("query page %d: %v", page, e)
+		}
+		expectedTotal := count
+		if len(filters) > 0 {
+			expectedTotal = (count + 9) / 17
+		}
+		if len(result.Items) != 50 || result.Total != expectedTotal {
+			t.Fatalf("unexpected page: rows=%d total=%d expected=%d", len(result.Items), result.Total, expectedTotal)
+		}
+		return elapsed
+	}
+	// Warm up SQLite's statement/page cache, then measure a stable first page,
+	// deep page and selective filter. Percentiles use nearest-rank semantics.
+	_ = query(1, nil)
+	measure := func(page int, filters []datagrid.Filter) []time.Duration {
+		values := make([]time.Duration, 30)
+		for i := range values {
+			values[i] = query(page, filters)
+		}
+		sort.Slice(values, func(i, j int) bool { return values[i] < values[j] })
+		return values
+	}
+	first := measure(1, nil)
+	deep := measure(maxInt((count/50)/2, 1), nil)
+	filtered := measure(1, []datagrid.Filter{{Field: "finding_count", Operator: "eq", Value: "7"}})
+	var after runtime.MemStats
+	runtime.ReadMemStats(&after)
+	cpu := diagnosticProcessCPUTime() - cpuStart
+	t.Logf("DIAGNOSTICS synthetic_rows=%d fixture_load=%s", count, fixtureDuration)
+	t.Logf("first_page p50=%s p95=%s; deep_page p50=%s p95=%s; filtered_page p50=%s p95=%s", first[14], first[28], deep[14], deep[28], filtered[14], filtered[28])
+	t.Logf("process_cpu=%s heap_alloc_delta_bytes=%d heap_sys_bytes=%d rss_bytes=%d", cpu, int64(after.HeapAlloc)-int64(before.HeapAlloc), after.HeapSys, diagnosticRSSBytes())
+}
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}
+func diagnosticProcessCPUTime() time.Duration {
+	data, err := os.ReadFile("/proc/self/stat")
+	if err != nil {
+		return 0
+	}
+	end := strings.LastIndex(string(data), ")")
+	if end < 0 {
+		return 0
+	}
+	fields := strings.Fields(string(data)[end+1:])
+	if len(fields) <= 12 {
+		return 0
+	}
+	var user, system uint64
+	if _, err = fmt.Sscan(fields[11], &user); err != nil {
+		return 0
+	}
+	if _, err = fmt.Sscan(fields[12], &system); err != nil {
+		return 0
+	}
+	return time.Duration(user+system) * 10 * time.Millisecond
+}
+func diagnosticRSSBytes() uint64 {
+	data, err := os.ReadFile("/proc/self/status")
+	if err != nil {
+		return 0
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if strings.HasPrefix(line, "VmRSS:") {
+			var value uint64
+			if _, err = fmt.Sscanf(strings.TrimPrefix(line, "VmRSS:"), "%d", &value); err == nil {
+				return value * 1024
+			}
+		}
+	}
+	return 0
+}
+
+func TestDiagnosticRootCauseReviewPagesFilterAndIsolateClusters(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "root-cause-reviews.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	cluster, err := store.SaveCluster(domain.Cluster{Name: "review-cluster", Endpoint: "http://127.0.0.1:9200"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 23; i++ {
+		outcome := "confirmed"
+		if i%2 == 0 {
+			outcome = "inconclusive"
+		}
+		_, err = store.SaveDiagnosticRootCauseReview(domain.DiagnosticRootCauseReview{ClusterID: cluster.ID, RootCauseID: fmt.Sprintf("root-%02d", i), Kind: "jvm", Outcome: outcome, PredictedConfidence: 0.8, Notes: fmt.Sprintf("review note %02d", i), ReviewedAt: time.Date(2026, 12, 22, 0, 0, i, 0, time.UTC)})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	page, err := store.ListDiagnosticRootCauseReviewsPage(cluster.ID, datagrid.Query{Page: 2, PageSize: 5, Sort: "reviewed_at", Order: "desc"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 23 || len(page.Items) != 5 || page.Snapshot == 0 {
+		t.Fatalf("unexpected review page: %+v", page)
+	}
+	filtered, err := store.ListDiagnosticRootCauseReviewsPage(cluster.ID, datagrid.Query{Page: 1, PageSize: 10, Filters: []datagrid.Filter{{Field: "outcome", Operator: "eq", Value: "confirmed"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filtered.Total != 11 || len(filtered.Items) != 10 {
+		t.Fatalf("review filter count mismatch: total=%d rows=%d", filtered.Total, len(filtered.Items))
+	}
+	other, err := store.SaveCluster(domain.Cluster{Name: "other-review-cluster", Endpoint: "http://127.0.0.1:9201"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	isolated, err := store.ListDiagnosticRootCauseReviewsPage(other.ID, datagrid.Query{Page: 1, PageSize: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if isolated.Total != 0 || len(isolated.Items) != 0 {
+		t.Fatalf("root-cause reviews leaked across clusters: %+v", isolated)
 	}
 }

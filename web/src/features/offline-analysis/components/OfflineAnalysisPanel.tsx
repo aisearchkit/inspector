@@ -61,7 +61,7 @@ export function OfflineAnalysisPanel({ cluster }: { cluster: Cluster }) {
   const performanceQuery = useQuery({ queryKey: ['cluster', cluster.id, 'performance', '6h'], queryFn: ({signal}) => api.performance(cluster.id, '6h', signal) });
   const diagnosticHistoryQuery = useQuery({ queryKey: ['cluster', cluster.id, 'diagnostics-history'], queryFn: ({signal}) => api.diagnosticHistory(cluster.id, {pageSize:50}, signal) });
   const interventionsQuery = useQuery({ queryKey: ['cluster', cluster.id, 'diagnostics', 'interventions'], queryFn: ({signal}) => api.diagnosticInterventions(cluster.id, {pageSize:50}, signal) });
-  const reviewsQuery = useQuery({ queryKey: ['cluster', cluster.id, 'diagnostics', 'root-cause-reviews'], queryFn: ({signal}) => api.diagnosticRootCauseReviews(cluster.id, signal) });
+  const reviewsQuery = useQuery({ queryKey: ['cluster', cluster.id, 'diagnostics', 'root-cause-reviews'], queryFn: ({signal}) => api.diagnosticRootCauseReviews(cluster.id, {pageSize:50}, signal) });
   const historyQuery = useQuery({ queryKey: ['cluster', cluster.id, 'inspections'], queryFn: ({signal}) => api.history(cluster.id, signal, {pageSize:100}) });
   const readyCount = [overviewQuery, indicesQuery, explorerQuery, nodesQuery, performanceQuery, diagnosticHistoryQuery, interventionsQuery, reviewsQuery, historyQuery].filter(query => query.isSuccess).length;
   const failedSources = [overviewQuery, indicesQuery, explorerQuery, nodesQuery, performanceQuery, diagnosticHistoryQuery, interventionsQuery, reviewsQuery, historyQuery].filter(query => query.isError).length;
@@ -110,7 +110,7 @@ export function OfflineAnalysisPanel({ cluster }: { cluster: Cluster }) {
             latest_diagnostics: diagnosticHistoryQuery.data?.items?.[0]?.report ?? null,
             diagnostic_history: diagnosticHistoryQuery.data?.items ?? [],
             diagnostic_interventions: interventionsQuery.data ?? null,
-            root_cause_reviews: reviewsQuery.data ?? null,
+            root_cause_reviews: reviewsQuery.data?.items ?? [],
             inspection_history: historyQuery.data?.items ?? [],
           },
           source_errors: {

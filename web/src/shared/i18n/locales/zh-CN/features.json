@@ -1298,5 +1298,18 @@
   "Audit record details": "审计记录详情",
   "Empty request body": "空请求正文",
   "No response body was recorded": "未记录响应正文",
-  "Request and response are stored together in this audit record.": "请求与响应保存在同一条审计记录中。"
+  "Request and response are stored together in this audit record.": "请求与响应保存在同一条审计记录中。",
+  "Review history": "审查历史",
+  "Reviewed": "审查时间",
+  "Kind": "类型",
+  "Predicted confidence": "预测置信度",
+  "Notes": "备注",
+  "No root-cause reviews have been recorded.": "尚无根因审查记录。",
+  "No columns": "无可用列",
+  "Could not load diagnostic schedule": "无法加载诊断计划",
+  "Generated": "生成时间",
+  "Intervention history": "干预历史",
+  "Occurred": "发生时间",
+  "Title": "标题",
+  "No diagnostic interventions recorded.": "尚无诊断干预记录。"
 }
