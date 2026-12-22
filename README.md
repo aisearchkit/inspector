@@ -5,7 +5,7 @@
 [![GitHub Issues](https://img.shields.io/github/issues/aisearchkit/inspector)](https://github.com/aisearchkit/inspector/issues)
 [![License](https://img.shields.io/github/license/aisearchkit/inspector)](LICENSE)
 
-**Current release:** [v0.1.4](https://github.com/aisearchkit/inspector/releases/tag/v0.1.4)
+**Current release:** [v0.1.5](https://github.com/aisearchkit/inspector/releases/tag/v0.1.5)
 
 **License:** [Apache License 2.0](LICENSE)
 
