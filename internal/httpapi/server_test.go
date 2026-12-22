@@ -231,6 +231,12 @@ func TestDiagnosticsHistoryAndRuleConfigRoutes(t *testing.T) {
 	if res := request(http.MethodGet, "/diagnostics/history", ""); res.Code != 200 || !strings.Contains(res.Body.String(), `"finding_count"`) {
 		t.Fatalf("history: %d %s", res.Code, res.Body.String())
 	}
+	if res := request(http.MethodGet, "/diagnostics/history?page=1&page_size=10&sort=generated_at&order=desc", ""); res.Code != 200 || !strings.Contains(res.Body.String(), `"items"`) || !strings.Contains(res.Body.String(), `"snapshot"`) {
+		t.Fatalf("paged diagnostic history: %d %s", res.Code, res.Body.String())
+	}
+	if res := request(http.MethodGet, "/diagnostics/history?page=1&page_size=10&sort=not_allowed", ""); res.Code != http.StatusBadRequest {
+		t.Fatalf("unsafe diagnostic sort accepted: %d %s", res.Code, res.Body.String())
+	}
 	if res := request(http.MethodGet, "/diagnostics/history/1", ""); res.Code != 200 || !strings.Contains(res.Body.String(), `"report"`) {
 		t.Fatalf("history detail: %d %s", res.Code, res.Body.String())
 	}
@@ -528,6 +534,14 @@ func TestAlertAndNotificationHistoryRoutes(t *testing.T) {
 		srv.Handler().ServeHTTP(res, req)
 		if res.Code != 200 {
 			t.Fatalf("%s: %d %s", path, res.Code, res.Body.String())
+		}
+	}
+	for _, path := range []string{fmt.Sprintf("/api/clusters/%d/alerts?page=1&page_size=10", cluster.ID), fmt.Sprintf("/api/clusters/%d/alerts/events?page=1&page_size=10", cluster.ID), fmt.Sprintf("/api/clusters/%d/alerts/notifications?page=1&page_size=10", cluster.ID)} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		res := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(res, req)
+		if res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"items"`) || !strings.Contains(res.Body.String(), `"total"`) {
+			t.Fatalf("paged %s: %d %s", path, res.Code, res.Body.String())
 		}
 	}
 }

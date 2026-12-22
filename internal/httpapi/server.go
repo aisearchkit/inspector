@@ -53,6 +53,7 @@ type Server struct {
 	Performance     *performanceapp.Service
 	Diagnostics     *diagnosticscheduler.Scheduler
 	AlertRecords    repository.DiagnosticAlertRepository
+	DiagnosticPages repository.DiagnosticPageRepository
 	ScheduleRecords repository.DiagnosticScheduleRepository
 	Notifications   *notifications.Service
 	Mux             *http.ServeMux
@@ -68,6 +69,7 @@ type Dependencies struct {
 	Inspections         repository.InspectionRepository
 	Diagnostics         repository.DiagnosticsRepository
 	DiagnosticAlerts    repository.DiagnosticAlertRepository
+	DiagnosticPages     repository.DiagnosticPageRepository
 	DiagnosticSchedules repository.DiagnosticScheduleRepository
 	Notifications       repository.NotificationRepository
 	Settings            repository.ApplicationSettingsRepository
@@ -86,6 +88,7 @@ func NewWithDependencies(deps Dependencies) *Server {
 		Clusters:        clusterapp.New(deps.Clusters),
 		Performance:     performanceService,
 		AlertRecords:    deps.DiagnosticAlerts,
+		DiagnosticPages: deps.DiagnosticPages,
 		ScheduleRecords: deps.DiagnosticSchedules,
 		Inspections:     inspectionapp.New(deps.Clusters, deps.Inspections, deps.Diagnostics, deps.Performance),
 		DevTools:        devtoolsapp.New(deps.Clusters, deps.DevTools),
@@ -116,6 +119,10 @@ func New(clusters repository.ClusterRepository, inspections repository.Inspectio
 	if value, ok := inspections.(repository.DiagnosticAlertRepository); ok {
 		alerts = value
 	}
+	var diagnosticPages repository.DiagnosticPageRepository
+	if value, ok := inspections.(repository.DiagnosticPageRepository); ok {
+		diagnosticPages = value
+	}
 	if value, ok := inspections.(repository.DiagnosticScheduleRepository); ok {
 		schedules = value
 	}
@@ -131,7 +138,7 @@ func New(clusters repository.ClusterRepository, inspections repository.Inspectio
 	}
 	return NewWithDependencies(Dependencies{
 		Clusters: clusters, Inspections: inspections, Diagnostics: diagnostics,
-		DiagnosticAlerts: alerts, DiagnosticSchedules: schedules,
+		DiagnosticAlerts: alerts, DiagnosticPages: diagnosticPages, DiagnosticSchedules: schedules,
 		Notifications: notificationRecords, Settings: settings,
 		DevTools: devtools, Performance: performance,
 	})
@@ -291,6 +298,21 @@ func (s *Server) clusterRoutes(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
+	parsePage := func() (datagrid.Query, bool) {
+		q, err := datagrid.Parse(r.URL.Query())
+		if err != nil {
+			fail(w, http.StatusBadRequest, err)
+			return datagrid.Query{}, false
+		}
+		return q, true
+	}
+	failPage := func(err error) {
+		status := http.StatusInternalServerError
+		if strings.Contains(err.Error(), "unsupported") || strings.Contains(err.Error(), "invalid") {
+			status = http.StatusBadRequest
+		}
+		fail(w, status, err)
+	}
 	if len(parts) < 2 {
 		fail(w, 404, errors.New("not found"))
 		return
@@ -441,10 +463,23 @@ func (s *Server) clusterRoutes(w http.ResponseWriter, r *http.Request) {
 				fail(w, http.StatusServiceUnavailable, errors.New("notification service unavailable"))
 				return
 			}
+			if s.DiagnosticPages != nil && (r.URL.Query().Has("page") || r.URL.Query().Has("page_size") || r.URL.Query().Has("sort") || r.URL.Query().Has("q")) {
+				q, ok := parsePage()
+				if !ok {
+					return
+				}
+				page, err := s.DiagnosticPages.ListNotificationDeliveriesPage(id, q)
+				if err != nil {
+					failPage(err)
+					return
+				}
+				write(w, http.StatusOK, page)
+				return
+			}
 			limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 			rows, err := s.Notifications.History(id, limit)
 			if err != nil {
-				fail(w, 500, err)
+				failPage(err)
 				return
 			}
 			write(w, http.StatusOK, rows)
@@ -455,10 +490,23 @@ func (s *Server) clusterRoutes(w http.ResponseWriter, r *http.Request) {
 				method(w)
 				return
 			}
+			if s.DiagnosticPages != nil && (r.URL.Query().Has("page") || r.URL.Query().Has("page_size") || r.URL.Query().Has("sort") || r.URL.Query().Has("q")) {
+				q, ok := parsePage()
+				if !ok {
+					return
+				}
+				page, err := s.DiagnosticPages.ListDiagnosticAlertEventsPage(id, q)
+				if err != nil {
+					failPage(err)
+					return
+				}
+				write(w, http.StatusOK, page)
+				return
+			}
 			limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 			rows, err := s.AlertRecords.ListDiagnosticAlertEvents(id, limit)
 			if err != nil {
-				fail(w, 500, err)
+				failPage(err)
 				return
 			}
 			write(w, http.StatusOK, rows)
@@ -473,10 +521,26 @@ func (s *Server) clusterRoutes(w http.ResponseWriter, r *http.Request) {
 			fail(w, 400, errors.New("invalid alert state filter"))
 			return
 		}
+		if s.DiagnosticPages != nil && (r.URL.Query().Has("page") || r.URL.Query().Has("page_size") || r.URL.Query().Has("sort") || r.URL.Query().Has("q")) {
+			q, ok := parsePage()
+			if !ok {
+				return
+			}
+			if state != "" {
+				q.Filters = append(q.Filters, datagrid.Filter{Field: "state", Operator: "eq", Value: state})
+			}
+			page, err := s.DiagnosticPages.ListDiagnosticAlertsPage(id, q)
+			if err != nil {
+				failPage(err)
+				return
+			}
+			write(w, http.StatusOK, page)
+			return
+		}
 		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 		rows, err := s.AlertRecords.ListDiagnosticAlerts(id, state, limit)
 		if err != nil {
-			fail(w, 500, err)
+			failPage(err)
 			return
 		}
 		write(w, http.StatusOK, rows)
@@ -490,7 +554,7 @@ func (s *Server) clusterRoutes(w http.ResponseWriter, r *http.Request) {
 			case http.MethodGet:
 				config, err := s.ScheduleRecords.GetDiagnosticScheduleConfig(id)
 				if err != nil {
-					fail(w, 500, err)
+					failPage(err)
 					return
 				}
 				write(w, 200, config)
@@ -522,7 +586,7 @@ func (s *Server) clusterRoutes(w http.ResponseWriter, r *http.Request) {
 			}
 			rows, err := s.Inspections.DiagnosticKnowledgeBase(id)
 			if err != nil {
-				fail(w, 500, err)
+				failPage(err)
 				return
 			}
 			write(w, http.StatusOK, rows)
@@ -533,7 +597,7 @@ func (s *Server) clusterRoutes(w http.ResponseWriter, r *http.Request) {
 			case http.MethodGet:
 				rows, err := s.Inspections.DiagnosticRootCauseReviews(id)
 				if err != nil {
-					fail(w, 500, err)
+					failPage(err)
 					return
 				}
 				write(w, http.StatusOK, rows)
@@ -557,9 +621,25 @@ func (s *Server) clusterRoutes(w http.ResponseWriter, r *http.Request) {
 		if len(parts) == 3 && parts[2] == "interventions" {
 			switch r.Method {
 			case http.MethodGet:
+				if s.DiagnosticPages != nil && (r.URL.Query().Has("page") || r.URL.Query().Has("page_size") || r.URL.Query().Has("sort") || r.URL.Query().Has("q")) {
+					q, ok := parsePage()
+					if !ok {
+						return
+					}
+					if root := strings.TrimSpace(r.URL.Query().Get("root_cause_id")); root != "" {
+						q.Filters = append(q.Filters, datagrid.Filter{Field: "root_cause_id", Operator: "eq", Value: root})
+					}
+					page, err := s.DiagnosticPages.ListDiagnosticInterventionsPage(id, q)
+					if err != nil {
+						failPage(err)
+						return
+					}
+					write(w, 200, page)
+					return
+				}
 				rows, err := s.Inspections.DiagnosticInterventions(id, r.URL.Query().Get("root_cause_id"))
 				if err != nil {
-					fail(w, 500, err)
+					failPage(err)
 					return
 				}
 				write(w, 200, rows)
@@ -593,16 +673,29 @@ func (s *Server) clusterRoutes(w http.ResponseWriter, r *http.Request) {
 		if len(parts) == 3 && parts[2] == "history" {
 			switch r.Method {
 			case http.MethodGet:
+				if s.DiagnosticPages != nil && (r.URL.Query().Has("page") || r.URL.Query().Has("page_size") || r.URL.Query().Has("sort") || r.URL.Query().Has("q")) {
+					q, ok := parsePage()
+					if !ok {
+						return
+					}
+					page, err := s.DiagnosticPages.ListDiagnosticRunsPage(id, q)
+					if err != nil {
+						failPage(err)
+						return
+					}
+					write(w, 200, page)
+					return
+				}
 				limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 				rows, err := s.Inspections.DiagnosticHistory(id, limit)
 				if err != nil {
-					fail(w, 500, err)
+					failPage(err)
 					return
 				}
 				write(w, 200, rows)
 			case http.MethodDelete:
 				if err := s.Inspections.ClearDiagnosticHistory(id); err != nil {
-					fail(w, 500, err)
+					failPage(err)
 					return
 				}
 				write(w, http.StatusOK, map[string]bool{"cleared": true})
@@ -633,7 +726,7 @@ func (s *Server) clusterRoutes(w http.ResponseWriter, r *http.Request) {
 			if r.Method == http.MethodGet {
 				config, err := s.Inspections.DiagnosticRules(id)
 				if err != nil {
-					fail(w, 500, err)
+					failPage(err)
 					return
 				}
 				write(w, 200, config)

@@ -64,6 +64,7 @@ func main() {
 		Inspections:         st,
 		Diagnostics:         st,
 		DiagnosticAlerts:    st,
+		DiagnosticPages:     st,
 		DiagnosticSchedules: st,
 		Notifications:       st,
 		Settings:            st,

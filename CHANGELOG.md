@@ -2,6 +2,17 @@
 
 All notable changes to Inspect are documented here. This repository begins its public release history at v0.1.0.
 
+## [Unreleased] — v0.2.0 development
+
+### Added
+- Add server-side SQLite pagination, filtering, sorting, filtered totals and high-water snapshots for diagnostic runs, interventions, alert lifecycle records, alert transition events and webhook delivery history.
+- Add composite indexes for diagnostic history, root-cause-scoped interventions, alert transitions and webhook delivery timelines.
+- Expose paged diagnostics HTTP responses while retaining legacy bounded responses for existing clients.
+- Migrate Diagnostics and Offline Analysis data loading to bounded page responses.
+
+### In progress
+- Browser pagination controls, large-history performance budgets, Metrics roll-ups and native Elasticsearch/OpenSearch/Easysearch dataset pagination remain planned; they are not represented as complete.
+
 ## [0.1.5] - 2026-12-22
 
 ### Added
