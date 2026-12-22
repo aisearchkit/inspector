@@ -28,10 +28,9 @@ void i18n.use(initReactI18next).init({
   supportedLngs: [...supportedLanguages],
   defaultNS: 'common',
   ns: ['common', 'settings'],
-  showSupportNotice: false,
   interpolation: { escapeValue: false },
   returnNull: false,
-  initImmediate: false,
+  initAsync: false,
 });
 
 export default i18n;

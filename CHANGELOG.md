@@ -12,6 +12,10 @@ All notable changes to Inspect are documented here. This repository begins its p
 - Add stable secondary ordering, allowlisted sort/filter fields, bounded pagination and snapshot high-water marks so concurrent inserts do not shift later pages within a browsing session.
 - Add server-driven search, sorting and pagination controls to DevTools history/audit and Inspection history.
 
+### Security
+- Upgrade i18next and pin Monaco's DOMPurify dependency to patched releases; the production dependency audit reports no known vulnerabilities.
+- Upgrade the indirect Brotli dependency to v1.2.8 to address GO-2026-6888 decompression memory-allocation exposure, and fasthttp to v1.70.0 to remove the GO-2026-4950 vulnerable package version.
+
 ### Fixed
 - Bound primary/replica count parsing to the native integer width and reject out-of-range values instead of allowing integer overflow.
 
@@ -25,7 +29,7 @@ All notable changes to Inspect are documented here. This repository begins its p
 - Server-side table migration is incremental: Diagnostics event/history lists, Metrics/Performance time-series queries and live Elasticsearch/OpenSearch/Easysearch datasets are not yet fully query-pushed.
 
 ### Quality
-- Validate Go race tests and vet, the complete frontend test suite, browser release acceptance, production build, bundle budget, localization catalogs, UI quality and WCAG AA theme contrast.
+- Validate Go race tests, vet and govulncheck; the complete frontend test suite, browser release acceptance, production build, bundle budget, full pnpm audit, localization catalogs, UI quality and WCAG AA theme contrast.
 - Verify the embedded single-binary release smoke test and cross-platform archive contents.
 
 ## [0.1.4] - 2026-12-20
