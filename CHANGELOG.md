@@ -2,6 +2,32 @@
 
 All notable changes to Inspect are documented here. This repository begins its public release history at v0.1.0.
 
+## [0.1.5] - 2026-12-22
+
+### Added
+- Add a chronological Diagnostics evidence timeline linking initial observations, metric windows, interventions and follow-up observations.
+- Add detailed DevTools operation-audit inspection, including persisted response bodies, and field-level validation for proxy and webhook URLs.
+- Introduce a shared server-side data-grid query contract for page, page size, sorting, search and field/operator filters.
+- Move DevTools request history, operation audit and Inspection history pagination, filtering and sorting into SQLite queries using `WHERE`, `ORDER BY`, `LIMIT` and `OFFSET`, with independent filtered row counts.
+- Add stable secondary ordering, allowlisted sort/filter fields, bounded pagination and snapshot high-water marks so concurrent inserts do not shift later pages within a browsing session.
+- Add server-driven search, sorting and pagination controls to DevTools history/audit and Inspection history.
+
+### Fixed
+- Bound primary/replica count parsing to the native integer width and reject out-of-range values instead of allowing integer overflow.
+
+### Improved
+- Unify table filtering, sorting, loading/empty/error states and responsive behavior; strengthen dark/light theme contrast.
+- Read filtered totals and page rows in one SQLite read transaction for a consistent result.
+- Add database indexes for the history query paths and retain previous page data while server queries are in flight.
+- Strengthen regression coverage for large result sets, filtered totals, invalid sort fields, stable ordering, HTTP pagination and concurrent inserts.
+
+### Known limitations
+- Server-side table migration is incremental: Diagnostics event/history lists, Metrics/Performance time-series queries and live Elasticsearch/OpenSearch/Easysearch datasets are not yet fully query-pushed.
+
+### Quality
+- Validate Go race tests and vet, the complete frontend test suite, browser release acceptance, production build, bundle budget, localization catalogs, UI quality and WCAG AA theme contrast.
+- Verify the embedded single-binary release smoke test and cross-platform archive contents.
+
 ## [0.1.4] - 2026-12-20
 
 ### Added
@@ -12,6 +38,9 @@ All notable changes to Inspect are documented here. This repository begins its p
 ### Fixed
 - Keep diagnostic report export available when one or more environment sources cannot be collected, and record collection errors in the report rather than failing the entire export.
 - Keep diagnostic metadata and the release version synchronized with the packaged application version.
+
+### Known limitations
+- Server-side table migration is incremental: Diagnostics event/history lists, Metrics/Performance time-series queries and live Elasticsearch/OpenSearch/Easysearch datasets are not yet fully query-pushed.
 
 ### Quality
 - Add browser acceptance coverage for downloaded report contents, server and cluster versions, runtime metadata and credential exclusion.
@@ -27,6 +56,9 @@ All notable changes to Inspect are documented here. This repository begins its p
 - Improve inspection result transparency by showing all baseline checks, including healthy checks, their coverage and duration.
 - Replace the oversized DevTools execution action with a compact, accessible run control.
 
+### Known limitations
+- Server-side table migration is incremental: Diagnostics event/history lists, Metrics/Performance time-series queries and live Elasticsearch/OpenSearch/Easysearch datasets are not yet fully query-pushed.
+
 ### Quality
 - Add browser regression checks for floating settings navigation, mobile shard-filter geometry, and thread-pool filtering and sorting.
 - Verify frontend typecheck, complete unit tests, i18n, UI quality, production build, Playwright browser acceptance, Go race tests and vet.
@@ -41,6 +73,9 @@ All notable changes to Inspect are documented here. This repository begins its p
 - Simplify DevTools request execution, combine formatting and cURL actions into a compact tools menu, and reclaim response/editor space.
 - Prevent DevTools history and fullscreen layouts from clipping request content.
 
+### Known limitations
+- Server-side table migration is incremental: Diagnostics event/history lists, Metrics/Performance time-series queries and live Elasticsearch/OpenSearch/Easysearch datasets are not yet fully query-pushed.
+
 ### Quality
 - Add regression coverage for categorical table filtering and node-role filtering.
 - Re-run frontend, browser, UI quality and backend validation for the patch release.
@@ -49,6 +84,9 @@ All notable changes to Inspect are documented here. This repository begins its p
 
 ### Fixed
 - Stabilized the index storage profiler browser acceptance check by measuring drawer geometry after its entrance animation completes.
+
+### Known limitations
+- Server-side table migration is incremental: Diagnostics event/history lists, Metrics/Performance time-series queries and live Elasticsearch/OpenSearch/Easysearch datasets are not yet fully query-pushed.
 
 ### Quality
 - Extended browser acceptance to verify the profiler drawer at a 390 px viewport and with reduced-motion enabled.

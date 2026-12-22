@@ -22,14 +22,14 @@ Do not list internal refactors as user-visible features unless they change behav
 1. Confirm the target version in `web/package.json`, release documentation and changelog.
 2. Review open issues, known limitations, dependency updates and security findings.
 3. Run formatting, actionlint, Go race tests/vet, frontend typecheck/tests/i18n/build/bundle budget and the single-binary smoke test.
-4. Verify that all five target archives build and contain the expected executable, README, LICENSE and NOTICE.
+4. Verify that all five target archives build and contain the expected executable and LICENSE only.
 5. Push the version tag only after validation succeeds.
 6. Confirm the release workflow publishes all archives, `SHA256SUMS`, an SPDX JSON SBOM, provenance and SBOM attestations.
 7. Download the published assets and independently verify checksums and archive contents.
 8. Verify attestations with GitHub CLI, for example:
 
 ```bash
-VERSION=0.1.3
+VERSION=0.1.5
 gh attestation verify "inspect_${VERSION}_linux_amd64.tar.gz" \
   --repo aisearchkit/inspector
 ```

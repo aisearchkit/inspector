@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"sort"
@@ -451,7 +452,26 @@ func numf(m map[string]any, k string) float64 {
 	}
 	return 0
 }
-func atoi(v any) int { return int(atoi64(v)) }
+func atoi(v any) int {
+	switch x := v.(type) {
+	case string:
+		n, err := strconv.ParseInt(strings.ReplaceAll(x, ",", ""), 10, strconv.IntSize)
+		if err != nil {
+			return 0
+		}
+		return int(n)
+	case float64:
+		maxInt := int64(^uint(0) >> 1)
+		maxFloat := float64(maxInt)
+		minFloat := float64(-maxInt - 1)
+		if math.IsNaN(x) || math.IsInf(x, 0) || x < minFloat || (strconv.IntSize == 64 && x >= maxFloat) || (strconv.IntSize == 32 && x > maxFloat) {
+			return 0
+		}
+		return int(x)
+	default:
+		return 0
+	}
+}
 func atoi64(v any) int64 {
 	switch x := v.(type) {
 	case string:

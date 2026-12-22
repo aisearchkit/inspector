@@ -3,8 +3,10 @@ package compat
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"github.com/aisearchkit/inspector/internal/domain"
@@ -335,5 +337,27 @@ func TestTestHonorsExplicitEasysearchCompatibilityOverride(t *testing.T) {
 	}
 	if meta["engine"] != "easysearch" || meta["distribution"] != "Easysearch" {
 		t.Fatalf("explicit engine override was not respected: %#v", meta)
+	}
+}
+
+func TestAtoiRejectsValuesOutsideNativeIntRange(t *testing.T) {
+	if got := atoi("9223372036854775808"); got != 0 {
+		t.Fatalf("overflowing int string must be rejected, got %d", got)
+	}
+	if got := atoi("-9223372036854775809"); got != 0 {
+		t.Fatalf("underflowing int string must be rejected, got %d", got)
+	}
+	if got := atoi("3"); got != 3 {
+		t.Fatalf("valid int string: got %d", got)
+	}
+	if got := atoi(float64(math.Inf(1))); got != 0 {
+		t.Fatalf("infinite number must be rejected, got %d", got)
+	}
+	if strconv.IntSize == 64 {
+		if got := atoi(math.Ldexp(1, 63)); got != 0 {
+			t.Fatalf("float above MaxInt64 must be rejected, got %d", got)
+		}
+	} else if got := atoi(math.Ldexp(1, 31)); got != 0 {
+		t.Fatalf("float above MaxInt32 must be rejected, got %d", got)
 	}
 }

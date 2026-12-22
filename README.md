@@ -45,8 +45,8 @@ The [Performance Analyzer trend semantics](docs/performance-analysis.md) documen
 Create a release by pushing a version tag, for example:
 
 ```bash
-git tag v0.1.4
-git push origin v0.1.4
+git tag v0.1.5
+git push origin v0.1.5
 ```
 
 ## Development
