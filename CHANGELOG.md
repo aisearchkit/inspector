@@ -4,6 +4,12 @@ All notable changes to Inspect are documented here. This repository begins its p
 
 ## [Unreleased] — v0.2.0 development
 
+### Planned
+- Complete durable Metrics roll-up persistence, 24-hour/7-day retention and long-range query routing.
+- Add native Elasticsearch/OpenSearch/Easysearch filtering, sorting and pagination where each engine API supports it, then verify against live clusters.
+
+## [0.1.6] - 2026-12-24
+
 ### Added
 - Add server-side SQLite pagination, filtering, sorting, filtered totals and high-water snapshots for diagnostic runs, interventions, alert lifecycle records, alert transition events and webhook delivery history.
 - Add composite indexes for diagnostic history, root-cause-scoped interventions, alert transitions and webhook delivery timelines.
@@ -13,9 +19,10 @@ All notable changes to Inspect are documented here. This repository begins its p
 - Add a deterministic 1-minute/5-minute Metrics roll-up aggregation contract preserving gauge min/avg/max, counter deltas/resets, sample coverage and gap information.
 - Add reproducible 10k/100k Diagnostics SQLite benchmarks and document p50/p95, process CPU, heap and RSS measurements.
 
-### In progress
-- Metrics roll-up persistence, 24-hour/7-day retention and long-range query routing remain open.
-- Native Elasticsearch/OpenSearch/Easysearch filtering/sorting/pagination capability work remains open; CAT inventory still downloads full result sets before server-side paging, and no unsupported offset-pagination behavior is assumed.
+### Known limitations
+- Metrics roll-up currently provides aggregation semantics only; independent roll-up TSDB persistence, 24-hour/7-day retention, restart recovery and long-range query routing are not implemented.
+- Elasticsearch/OpenSearch/Easysearch CAT inventory still downloads full result sets before application-side paging; native engine-side query pushdown and live-cluster verification remain open.
+- Performance time-series and some Diagnostics history queries are not yet fully query-pushed.
 
 ## [0.1.5] - 2026-12-22
 

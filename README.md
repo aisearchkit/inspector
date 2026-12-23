@@ -5,7 +5,7 @@
 [![GitHub Issues](https://img.shields.io/github/issues/aisearchkit/inspector)](https://github.com/aisearchkit/inspector/issues)
 [![License](https://img.shields.io/github/license/aisearchkit/inspector)](LICENSE)
 
-**Current release:** [v0.1.5](https://github.com/aisearchkit/inspector/releases/tag/v0.1.5)
+**Current release:** [v0.1.6](https://github.com/aisearchkit/inspector/releases/tag/v0.1.6)
 
 **License:** [Apache License 2.0](LICENSE)
 
@@ -45,8 +45,8 @@ The [Performance Analyzer trend semantics](docs/performance-analysis.md) documen
 Create a release by pushing a version tag, for example:
 
 ```bash
-git tag v0.1.5
-git push origin v0.1.5
+git tag v0.1.6
+git push origin v0.1.6
 ```
 
 ## Development
